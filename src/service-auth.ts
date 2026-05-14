@@ -28,6 +28,24 @@
 
 import { createHmac, timingSafeEqual } from 'crypto';
 
+// ---------------------------------------------------------------------------
+// Wire-protocol header names — export so every consumer uses the same literal.
+// ---------------------------------------------------------------------------
+
+/**
+ * HTTP header carrying the HMAC-SHA256 service-auth signature envelope.
+ * Value format: `v1.<serviceId>.<unixTsSec>.<base64url-mac>`.
+ * Set by http-bridge (sender) and read by worker-router (receiver).
+ */
+export const SERVICE_AUTH_HEADER = 'X-Service-Auth' as const;
+
+/**
+ * HTTP header for request correlation / distributed-tracing.
+ * Callers may propagate an externally-generated trace ID; receivers echo it
+ * in log fields and response headers.
+ */
+export const CORRELATION_ID_HEADER = 'x-correlation-id' as const;
+
 const VERSION = 'v1';
 const DEFAULT_TTL_SEC = 300;          // 5 min absolute lifetime
 const DEFAULT_TOLERANCE_SEC = 30;     // tolerated clock skew (past + future)
