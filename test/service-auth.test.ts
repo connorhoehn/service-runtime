@@ -231,6 +231,16 @@ describe('verifyEnvelope — failure modes', () => {
     expect(result).toEqual({ ok: false, reason: 'unknown-service' });
   });
 
+  it('allowedServices comparison is case-sensitive (Platform-API ≠ platform-api)', () => {
+    const header = signEnvelope('p', { secret: SECRET, serviceId: 'platform-api' });
+    const result = verifyEnvelope(header, {
+      secret: SECRET,
+      allowedServices: ['Platform-API'],  // wrong case
+      payload: 'p',
+    });
+    expect(result).toEqual({ ok: false, reason: 'unknown-service' });
+  });
+
   it('allowedServices: [] → unknown-service for every token', () => {
     const payload = 'p';
     const header = signEnvelope(payload, { secret: SECRET, serviceId: SERVICE });
