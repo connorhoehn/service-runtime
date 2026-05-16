@@ -72,6 +72,21 @@ describe('signEnvelope / verifyEnvelope — happy path', () => {
     expect(result).toEqual({ ok: true, serviceId: SERVICE });
   });
 
+  it('round-trips a payload containing an array of objects', () => {
+    const payload = { events: [{ type: 'click', userId: 'u1' }, { type: 'view', userId: 'u2' }] };
+    const header = signEnvelope(payload, { secret: SECRET, serviceId: SERVICE });
+    const result = verifyEnvelope(header, { secret: SECRET, allowedServices: ALLOWED, payload });
+    expect(result).toEqual({ ok: true, serviceId: SERVICE });
+  });
+
+  it('key order inside array elements does not affect verification (canonical form)', () => {
+    const signed  = { events: [{ userId: 'u1', type: 'click' }] };
+    const verified = { events: [{ type: 'click', userId: 'u1' }] };
+    const header = signEnvelope(signed, { secret: SECRET, serviceId: SERVICE });
+    const result = verifyEnvelope(header, { secret: SECRET, allowedServices: ALLOWED, payload: verified });
+    expect(result).toEqual({ ok: true, serviceId: SERVICE });
+  });
+
   it('string payload signed ≠ object verified (type-isolation: no coercion)', () => {
     const header = signEnvelope('user-123', { secret: SECRET, serviceId: SERVICE });
     const result = verifyEnvelope(header, { secret: SECRET, allowedServices: ALLOWED, payload: { id: 'user-123' } });
