@@ -96,6 +96,30 @@ describe('createLogger', () => {
   });
 });
 
+describe('createLogger — env var fallback', () => {
+  const savedLogLevel = process.env.LOG_LEVEL;
+
+  afterEach(() => {
+    if (savedLogLevel === undefined) {
+      delete process.env.LOG_LEVEL;
+    } else {
+      process.env.LOG_LEVEL = savedLogLevel;
+    }
+  });
+
+  it('uses LOG_LEVEL env var when no explicit level is given', () => {
+    process.env.LOG_LEVEL = 'debug';
+    const log = createLogger({ service: 'env-test' });
+    expect(log.level).toBe('debug');
+  });
+
+  it('defaults to info when LOG_LEVEL is unset and no explicit level is given', () => {
+    delete process.env.LOG_LEVEL;
+    const log = createLogger({ service: 'env-test' });
+    expect(log.level).toBe('info');
+  });
+});
+
 // ---------------------------------------------------------------------
 // makeHealthHandler
 // ---------------------------------------------------------------------
@@ -204,6 +228,20 @@ describe('makeHealthHandler', () => {
     await handler({}, res);
     expect(getStatus()).toBe(503);
     expect(getBody()!.status).toBe('unhealthy');
+  });
+
+  it('no checks → 200 healthy with empty checks array', async () => {
+    const handler = makeHealthHandler({
+      service: 'test-svc',
+      version: '0.0.1',
+      checks: [],
+    });
+    const { res, getStatus, getBody } = makeMockRes();
+    await handler({}, res);
+    expect(getStatus()).toBe(200);
+    const body = getBody()!;
+    expect(body.status).toBe('healthy');
+    expect(body.checks).toEqual([]);
   });
 
   it('body schema matches the documented shape', async () => {
