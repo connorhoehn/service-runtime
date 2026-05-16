@@ -7,7 +7,7 @@ is consumed by at least one other agent's repo.
 ## Commands
 
 ```sh
-npm test              # Jest — 94 tests, four test files
+npm test              # Jest — 98 tests, four test files
 npm run build         # tsc → dist/
 npm run typecheck     # tsc --noEmit (no emit, fast)
 npm run lint          # eslint src/ test/
@@ -66,6 +66,65 @@ Kubernetes secret mounts uniform across the platform.
 2. Update verifiers first: set `secret: [newSecret, oldSecret]` in `verifyEnvelope` calls and deploy.
 3. Update signers: set `SERVICE_AUTH_SECRET=<newSecret>` and deploy staggered.
 4. Once all signers are on the new secret, drop `oldSecret` from the verifier array.
+
+## Quick reference
+
+Minimal call patterns for each module — copy and adapt for adoption.
+
+**service-auth** (inter-service HMAC auth):
+```ts
+import { signEnvelope, verifyEnvelope, SERVICE_AUTH_HEADER } from '@connorhoehn/service-runtime';
+
+// Outbound: sign before sending
+const token = signEnvelope(payload, {
+  secret: process.env.SERVICE_AUTH_SECRET!,
+  serviceId: process.env.SERVICE_ID!,   // e.g. 'platform-api' — no dots allowed
+  ttlSec: 30,                            // optional, default 30s
+});
+req.headers[SERVICE_AUTH_HEADER] = token;
+
+// Inbound: verify before processing
+const result = verifyEnvelope(payload, {
+  secret: process.env.SERVICE_AUTH_SECRET!,   // or [newSecret, oldSecret] during rotation
+  header: req.headers[SERVICE_AUTH_HEADER],
+  allowedServices: ['platform-api'],           // optional allowlist
+});
+if (!result.ok) return res.status(401).json({ error: result.reason });
+```
+
+**observability-base** (structured logging + health endpoint):
+```ts
+import { createLogger, makeHealthHandler } from '@connorhoehn/service-runtime';
+
+const log = createLogger({
+  service: 'my-service',
+  context: { region: 'us-east-1' },   // optional — bound to every log line
+});
+log.info({ userId }, 'user action');
+
+// Express health endpoint
+app.get('/health', makeHealthHandler({
+  service: 'my-service',
+  version: process.env.npm_package_version ?? '0.0.0',
+  checks: [
+    { name: 'db', check: () => db.ping() },         // ok: true/false
+    { name: 'cache', check: () => cache.ping(), timeoutMs: 200 },
+  ],
+  timeoutMs: 5000,   // global default per check; per-check value overrides
+}));
+```
+
+**webhook-signature** (inbound webhook verification):
+```ts
+import { verifySignature, generateWebhookSecret, SIGNATURE_HEADER } from '@connorhoehn/service-runtime';
+
+// Verify (middleware — rawBody must be the raw Buffer, not parsed JSON)
+const ok = verifySignature(process.env.WEBHOOK_SECRET!, rawBody, req.headers[SIGNATURE_HEADER]);
+if (!ok) return res.status(401).end();
+
+// Generate a new secret (run once; store as WEBHOOK_SECRET)
+const secret = generateWebhookSecret();   // 64-char lowercase hex
+```
 
 ## Key design decisions
 
