@@ -1,4 +1,20 @@
-import { signEnvelope, verifyEnvelope, __internal } from '../src/service-auth';
+import {
+  signEnvelope,
+  verifyEnvelope,
+  __internal,
+  SERVICE_AUTH_HEADER,
+  CORRELATION_ID_HEADER,
+} from '../src/service-auth';
+
+describe('wire-protocol header constants', () => {
+  it('SERVICE_AUTH_HEADER is the exact expected HTTP header name', () => {
+    expect(SERVICE_AUTH_HEADER).toBe('X-Service-Auth');
+  });
+
+  it('CORRELATION_ID_HEADER is the exact expected HTTP header name', () => {
+    expect(CORRELATION_ID_HEADER).toBe('x-correlation-id');
+  });
+});
 
 const SECRET = 'shhhh-this-is-not-the-real-secret';
 const SERVICE = 'edge-gateway';
