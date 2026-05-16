@@ -103,6 +103,8 @@ export interface HealthCheckResult {
 export interface HealthCheck {
   name: string;
   check: () => Promise<HealthCheckResult>;
+  /** Override the global handler timeoutMs for this specific check. */
+  timeoutMs?: number;
 }
 
 export type HealthStatus = 'healthy' | 'degraded' | 'unhealthy';
@@ -152,8 +154,9 @@ const DEFAULT_TIMEOUT_MS = 5000;
  */
 async function runCheckWithTimeout(
   check: HealthCheck,
-  timeoutMs: number,
+  globalTimeoutMs: number,
 ): Promise<HealthCheckReport> {
+  const timeoutMs = check.timeoutMs ?? globalTimeoutMs;
   const start = Date.now();
   let timer: NodeJS.Timeout | undefined;
   try {

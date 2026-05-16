@@ -318,6 +318,43 @@ describe('makeHealthHandler', () => {
     expect(body.checks).toEqual([]);
   });
 
+  it('per-check timeoutMs overrides global when lower (check times out at per-check boundary)', async () => {
+    const handler = makeHealthHandler({
+      service: 'test-svc',
+      version: '0.0.1',
+      checks: [{
+        name: 'slow-with-tight-limit',
+        check: () => new Promise((resolve) => setTimeout(() => resolve({ ok: true }), 150)),
+        timeoutMs: 40,   // per-check: 40ms (lower than global 5000ms)
+      }],
+      timeoutMs: 5000,   // global: would not time out within 150ms alone
+    });
+    const { res, getStatus, getBody } = makeMockRes();
+    await handler({}, res);
+    expect(getStatus()).toBe(503);   // timed out → unhealthy
+    const timedOut = getBody()!.checks[0];
+    expect(timedOut.ok).toBe(false);
+    expect(timedOut.error).toMatch(/timed out/i);
+    expect(timedOut.durationMs).toBeLessThan(150);  // did NOT wait the full 150ms
+  });
+
+  it('per-check timeoutMs overrides global when higher (check completes despite tight global)', async () => {
+    const handler = makeHealthHandler({
+      service: 'test-svc',
+      version: '0.0.1',
+      checks: [{
+        name: 'slow-with-generous-limit',
+        check: () => new Promise((resolve) => setTimeout(() => resolve({ ok: true }), 80)),
+        timeoutMs: 2000,  // per-check: 2000ms (higher than global 30ms)
+      }],
+      timeoutMs: 30,    // global: 30ms would time out if per-check not respected
+    });
+    const { res, getStatus, getBody } = makeMockRes();
+    await handler({}, res);
+    expect(getStatus()).toBe(200);   // per-check timeout used → completes at ~80ms
+    expect(getBody()!.checks[0].ok).toBe(true);
+  });
+
   it('body schema matches the documented shape', async () => {
     const handler = makeHealthHandler({
       service: 'test-svc',
