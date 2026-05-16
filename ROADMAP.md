@@ -1,7 +1,7 @@
 # ROADMAP — @connorhoehn/service-runtime
 
 > Last updated: 2026-05-16
-> Current version: 0.1.9
+> Current version: 0.1.14
 
 This library provides cross-cutting runtime primitives (service auth,
 observability, webhook verification) shared across the platform. The
@@ -43,6 +43,12 @@ hand-rolled copies; agent context established.
       non-plain-object guard in `stableStringify` (v0.1.7–0.1.8)
 - [x] Per-check `timeoutMs` override in `HealthCheck` interface — closes
       docs/impl mismatch; individual checks can now override the global timeout (hub#339, v0.1.9)
+- [x] Test hardening wave 3 — `verifyEnvelope` with non-string headers (undefined, null,
+      string[]) pinned to `malformed`; default ttlSec=300 and toleranceSec=30 pinned
+      (113 tests, hub#428, hub#442, v0.1.10–0.1.13)
+- [x] Docs: correct `ttlSec` quick-reference comment (informational on signer, enforced on
+      verifier); fix inbound `req.headers` read to use `.toLowerCase()` (hub#436, hub#440,
+      v0.1.11–0.1.12)
 - [ ] Migrate `platform-api` off bespoke logger to `createLogger` (pending)
 - [ ] Migrate `pipeline-worker` off bespoke logger to `createLogger` (pending)
 
