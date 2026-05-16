@@ -1,7 +1,7 @@
 # ROADMAP — @connorhoehn/service-runtime
 
 > Last updated: 2026-05-16
-> Current version: 0.1.16
+> Current version: 0.1.17
 
 This library provides cross-cutting runtime primitives (service auth,
 observability, webhook verification) shared across the platform. The
@@ -52,6 +52,9 @@ hand-rolled copies; agent context established.
 - [x] Input validation hardening wave 2 — `createLogger` and `makeHealthHandler` throw
       immediately on empty/whitespace-only service name instead of silently producing
       `"service":""` in every log line / health response (hub#470, hub#479, v0.1.15–0.1.16)
+- [x] Input validation hardening wave 3 — `signEnvelope` throws on whitespace-only
+      `serviceId`, consistent with guards in `createLogger` and `makeHealthHandler`;
+      prevents silent malformed-wire-token from unset env var (hub#497, v0.1.17)
 - [ ] Migrate `platform-api` off bespoke logger to `createLogger` (pending)
 - [ ] Migrate `pipeline-worker` off bespoke logger to `createLogger` (pending)
 
