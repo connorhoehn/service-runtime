@@ -487,6 +487,24 @@ describe('makeHealthHandler', () => {
       expect(typeof c.durationMs).toBe('number');
     }
   });
+
+  it('check that throws synchronously (not via rejected Promise) → 503 unhealthy with error field', async () => {
+    // Synchronous throw aborts array construction in Promise.race before the
+    // timeout Promise is created, leaving timer === undefined. The finally
+    // guard `if (timer) clearTimeout(timer)` handles this; this test pins that
+    // the handler recovers cleanly rather than propagating the throw.
+    const handler = makeHealthHandler({
+      service: 'test-svc',
+      version: '0.0.1',
+      checks: [{ name: 'sync-fail', check: () => { throw new Error('sync failure'); } }],
+    });
+    const { res, getStatus, getBody } = makeMockRes();
+    await handler({}, res);
+    expect(getStatus()).toBe(503);
+    const report = getBody()!.checks[0];
+    expect(report.ok).toBe(false);
+    expect(report.error).toMatch(/sync failure/);
+  });
 });
 
 // ---------------------------------------------------------------------
