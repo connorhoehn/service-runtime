@@ -3,6 +3,7 @@
 // Tests for webhookSignature.ts: HMAC-SHA256 signing, constant-time
 // verification, and the rejection paths that guard the webhook route.
 
+import { createHmac } from 'crypto';
 import {
   SIGNATURE_HEADER,
   computeSignature,
@@ -61,7 +62,6 @@ describe('computeSignature', () => {
 
   it('matches the known HMAC-SHA256 digest for a fixed input', () => {
     // Computed independently: echo -n 'hello' | openssl dgst -sha256 -hmac 'key' => b19c...
-    const { createHmac } = require('crypto') as typeof import('crypto');
     const expected = 'sha256=' + createHmac('sha256', 'key').update('hello').digest('hex');
     expect(computeSignature('key', Buffer.from('hello'))).toBe(expected);
   });

@@ -1,3 +1,4 @@
+import { createHmac } from 'crypto';
 import {
   signEnvelope,
   verifyEnvelope,
@@ -44,7 +45,6 @@ describe('signEnvelope / verifyEnvelope — happy path', () => {
   });
 
   it('MAC input is "<serviceId>.<unixTsSec>.<canonicalPayload>" (wire-format contract)', () => {
-    const { createHmac } = require('crypto') as typeof import('crypto');
     const payload = 'wire-format-test-vector';
     const header = signEnvelope(payload, { secret: SECRET, serviceId: SERVICE });
     const [, svcId, tsStr, macB64] = header.split('.');
