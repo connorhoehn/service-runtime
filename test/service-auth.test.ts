@@ -322,6 +322,10 @@ describe('signEnvelope — input validation', () => {
     expect(() => signEnvelope('p', { secret: SECRET, serviceId: '' })).toThrow();
   });
 
+  it('throws when serviceId is whitespace-only', () => {
+    expect(() => signEnvelope('p', { secret: SECRET, serviceId: '   ' })).toThrow(/serviceId/i);
+  });
+
   it('throws when serviceId contains a dot (wire-format delimiter guard)', () => {
     expect(() => signEnvelope('p', { secret: SECRET, serviceId: 'foo.bar' })).toThrow(/\./);
   });
