@@ -77,8 +77,8 @@ import { signEnvelope, verifyEnvelope, SERVICE_AUTH_HEADER } from '@connorhoehn/
 
 // Outbound: sign before sending
 const token = signEnvelope(payload, {
-  secret: process.env.SERVICE_AUTH_SECRET!,
-  serviceId: process.env.SERVICE_ID!,   // e.g. 'platform-api' — no dots; no whitespace-only
+  secret: process.env.SERVICE_AUTH_SECRET!,   // must be non-empty; no whitespace-only strings
+  serviceId: process.env.SERVICE_ID!,         // e.g. 'platform-api' — no dots; no whitespace-only
   ttlSec: 30,                            // informational only — signer does not enforce; verifier enforces (default 300s)
 });
 req.headers[SERVICE_AUTH_HEADER] = token;
@@ -117,7 +117,7 @@ app.get('/health', makeHealthHandler({
 
 **webhook-signature** (inbound webhook verification):
 ```ts
-import { verifySignature, generateWebhookSecret, SIGNATURE_HEADER } from '@connorhoehn/service-runtime';
+import { verifySignature, generateWebhookSecret, computeSignature, computeSignatureHex, SIGNATURE_HEADER } from '@connorhoehn/service-runtime';
 
 // Verify (middleware — rawBody must be the raw Buffer, not parsed JSON)
 const ok = verifySignature(process.env.WEBHOOK_SECRET!, rawBody, req.headers[SIGNATURE_HEADER]);
@@ -125,6 +125,10 @@ if (!ok) return res.status(401).end();
 
 // Generate a new secret (run once; store as WEBHOOK_SECRET)
 const secret = generateWebhookSecret();   // 64-char lowercase hex
+
+// Compute a signature for integration tests or webhook forwarding:
+const sig = computeSignature(secret, rawBody);      // 'sha256=<hex>' — use for header comparison
+const hex = computeSignatureHex(secret, rawBody);   // raw hex only — use for logging or custom formats
 ```
 
 ## Key design decisions
