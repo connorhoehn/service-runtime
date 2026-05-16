@@ -43,6 +43,17 @@ describe('signEnvelope / verifyEnvelope — happy path', () => {
     expect(result).toEqual({ ok: true, serviceId: SERVICE });
   });
 
+  it('MAC input is "<serviceId>.<unixTsSec>.<canonicalPayload>" (wire-format contract)', () => {
+    const { createHmac } = require('crypto') as typeof import('crypto');
+    const payload = 'wire-format-test-vector';
+    const header = signEnvelope(payload, { secret: SECRET, serviceId: SERVICE });
+    const [, svcId, tsStr, macB64] = header.split('.');
+    const expectedMac = createHmac('sha256', SECRET)
+      .update(`${svcId}.${tsStr}.${payload}`)
+      .digest();
+    expect(macB64).toBe(__internal.base64url(expectedMac));
+  });
+
   it('canonicalisation is key-order-independent', () => {
     const payloadA = { a: 1, b: 2, nested: { x: 10, y: 20 } };
     const payloadB = { nested: { y: 20, x: 10 }, b: 2, a: 1 };
@@ -242,6 +253,17 @@ describe('key rotation — dual-acceptance window', () => {
     expect(verifyEnvelope(headerNew, verifierOpts)).toEqual({ ok: true, serviceId: SERVICE });
   });
 
+  it('empty secret array → bad-signature (rotation loop never executes)', () => {
+    const payload = 'p';
+    const header = signEnvelope(payload, { secret: SECRET, serviceId: SERVICE });
+    const result = verifyEnvelope(header, {
+      secret: [],
+      allowedServices: ALLOWED,
+      payload,
+    });
+    expect(result).toEqual({ ok: false, reason: 'bad-signature' });
+  });
+
   it('once oldSecret is dropped, headers signed with it stop verifying', () => {
     const OLD = 'old-secret';
     const NEW = 'new-secret';
@@ -254,6 +276,16 @@ describe('key rotation — dual-acceptance window', () => {
       payload,
     });
     expect(result).toEqual({ ok: false, reason: 'bad-signature' });
+  });
+});
+
+describe('signEnvelope — input validation', () => {
+  it('throws when secret is an empty string', () => {
+    expect(() => signEnvelope('p', { secret: '', serviceId: SERVICE })).toThrow();
+  });
+
+  it('throws when serviceId is an empty string', () => {
+    expect(() => signEnvelope('p', { secret: SECRET, serviceId: '' })).toThrow();
   });
 });
 
