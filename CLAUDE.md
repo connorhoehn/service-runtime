@@ -84,7 +84,8 @@ const token = signEnvelope(payload, {
 req.headers[SERVICE_AUTH_HEADER] = token;
 
 // Inbound: verify before processing — first arg is the header value; payload goes in opts
-const result = verifyEnvelope(req.headers[SERVICE_AUTH_HEADER], {
+// Node.js/Express lowercases all incoming header names, so use .toLowerCase() when reading.
+const result = verifyEnvelope(req.headers[SERVICE_AUTH_HEADER.toLowerCase()], {
   secret: process.env.SERVICE_AUTH_SECRET!,   // or [newSecret, oldSecret] during rotation
   payload,                                     // same payload object/string that was signed
   allowedServices: ['platform-api'],           // optional allowlist
