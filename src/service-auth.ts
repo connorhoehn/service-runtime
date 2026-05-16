@@ -79,34 +79,42 @@ export type VerifyResult =
 
 /**
  * Canonicalise the signed payload. Objects → sorted-key JSON; strings pass
- * through. Anything else is JSON.stringify'd (will throw for circular refs,
- * which is what we want — caller bug, not silent corruption).
+ * through. Circular references and non-plain objects throw immediately with a
+ * clear message — caller bug, not silent corruption.
  */
 function canonicalise(payload: string | object): string {
   if (typeof payload === 'string') return payload;
   return stableStringify(payload);
 }
 
-function stableStringify(value: unknown): string {
+function stableStringify(value: unknown, seen = new Set<object>()): string {
   if (value === null || typeof value !== 'object') {
     return JSON.stringify(value);
   }
-  if (Array.isArray(value)) {
-    return '[' + value.map((v) => stableStringify(v)).join(',') + ']';
+  if (seen.has(value)) {
+    throw new Error('canonicalise: circular reference detected — convert to a DAG or use JSON-serializable types');
   }
-  const proto = Object.getPrototypeOf(value);
-  if (proto !== null && proto !== Object.prototype) {
-    const name = (value as object).constructor?.name ?? 'unknown';
-    throw new Error(`canonicalise: non-plain object (${name}) — convert to a plain object or use JSON-serializable types`);
+  seen.add(value);
+  try {
+    if (Array.isArray(value)) {
+      return '[' + value.map((v) => stableStringify(v, seen)).join(',') + ']';
+    }
+    const proto = Object.getPrototypeOf(value);
+    if (proto !== null && proto !== Object.prototype) {
+      const name = (value as object).constructor?.name ?? 'unknown';
+      throw new Error(`canonicalise: non-plain object (${name}) — convert to a plain object or use JSON-serializable types`);
+    }
+    const keys = Object.keys(value as Record<string, unknown>).sort();
+    const parts: string[] = [];
+    for (const k of keys) {
+      const v = (value as Record<string, unknown>)[k];
+      if (v === undefined) continue;
+      parts.push(JSON.stringify(k) + ':' + stableStringify(v, seen));
+    }
+    return '{' + parts.join(',') + '}';
+  } finally {
+    seen.delete(value);
   }
-  const keys = Object.keys(value as Record<string, unknown>).sort();
-  const parts: string[] = [];
-  for (const k of keys) {
-    const v = (value as Record<string, unknown>)[k];
-    if (v === undefined) continue;
-    parts.push(JSON.stringify(k) + ':' + stableStringify(v));
-  }
-  return '{' + parts.join(',') + '}';
 }
 
 function base64url(buf: Buffer): string {

@@ -465,6 +465,23 @@ describe('canonicalisation edge cases', () => {
     const obj = Object.assign(Object.create(null) as object, { z: 1, a: 2 });
     expect(__internal.canonicalise(obj)).toBe('{"a":2,"z":1}');
   });
+
+  it('circular plain object throws a clear error (not a stack overflow)', () => {
+    const a: Record<string, unknown> = {};
+    a.self = a;
+    expect(() => __internal.canonicalise(a)).toThrow(/circular/i);
+  });
+
+  it('circular array throws a clear error', () => {
+    const arr: unknown[] = [];
+    arr.push(arr);
+    expect(() => __internal.canonicalise({ list: arr })).toThrow(/circular/i);
+  });
+
+  it('diamond pattern (shared sub-object, not circular) does not throw', () => {
+    const shared = { v: 1 };
+    expect(() => __internal.canonicalise({ b: shared, c: shared })).not.toThrow();
+  });
 });
 
 describe('verifyEnvelope — default ttlSec=300 and toleranceSec=30', () => {
