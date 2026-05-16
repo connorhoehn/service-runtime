@@ -139,6 +139,12 @@ describe('createLogger — env var fallback', () => {
     const log = createLogger({ service: 'env-test' });
     expect(log.level).toBe('info');
   });
+
+  it('explicit level option takes precedence over LOG_LEVEL env var', () => {
+    process.env.LOG_LEVEL = 'error';
+    const log = createLogger({ service: 'env-test', level: 'debug' });
+    expect(log.level).toBe('debug');  // opts.level wins; LOG_LEVEL is ignored
+  });
 });
 
 // ---------------------------------------------------------------------
