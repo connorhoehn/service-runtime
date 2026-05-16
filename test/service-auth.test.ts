@@ -411,3 +411,51 @@ describe('canonicalisation edge cases', () => {
     expect(__internal.canonicalise(obj)).toBe('{"a":2,"z":1}');
   });
 });
+
+describe('verifyEnvelope — default ttlSec=300 and toleranceSec=30', () => {
+  // Pins the private DEFAULT_TTL_SEC and DEFAULT_TOLERANCE_SEC constants.
+  // All other timing tests pass explicit values; this block is the only place
+  // that asserts what callers receive when they omit ttlSec / toleranceSec.
+  const payload = 'default-timeout-test';
+
+  function ts(header: string): number {
+    return Number(header.split('.')[2]);
+  }
+
+  it('token signed 301s ago → stale (DEFAULT_TTL_SEC=300)', () => {
+    const header = signEnvelope(payload, { secret: SECRET, serviceId: SERVICE });
+    const result = verifyEnvelope(header, {
+      secret: SECRET, allowedServices: ALLOWED, payload,
+      nowMs: (ts(header) + 301) * 1000,
+    });
+    expect(result).toEqual({ ok: false, reason: 'stale' });
+  });
+
+  it('token signed 299s ago → ok (within DEFAULT_TTL_SEC=300 window)', () => {
+    const header = signEnvelope(payload, { secret: SECRET, serviceId: SERVICE });
+    const result = verifyEnvelope(header, {
+      secret: SECRET, allowedServices: ALLOWED, payload,
+      nowMs: (ts(header) + 299) * 1000,
+    });
+    expect(result).toEqual({ ok: true, serviceId: SERVICE });
+  });
+
+  it('token 31s in the future → future-skew (DEFAULT_TOLERANCE_SEC=30)', () => {
+    const header = signEnvelope(payload, { secret: SECRET, serviceId: SERVICE });
+    // nowMs is 31s before the token timestamp — token appears 31s in our future
+    const result = verifyEnvelope(header, {
+      secret: SECRET, allowedServices: ALLOWED, payload,
+      nowMs: (ts(header) - 31) * 1000,
+    });
+    expect(result).toEqual({ ok: false, reason: 'future-skew' });
+  });
+
+  it('token 29s in the future → ok (within DEFAULT_TOLERANCE_SEC=30 window)', () => {
+    const header = signEnvelope(payload, { secret: SECRET, serviceId: SERVICE });
+    const result = verifyEnvelope(header, {
+      secret: SECRET, allowedServices: ALLOWED, payload,
+      nowMs: (ts(header) - 29) * 1000,
+    });
+    expect(result).toEqual({ ok: true, serviceId: SERVICE });
+  });
+});
