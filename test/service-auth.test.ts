@@ -198,6 +198,17 @@ describe('verifyEnvelope — failure modes', () => {
     expect(result).toEqual({ ok: false, reason: 'unknown-service' });
   });
 
+  it('allowedServices: [] → unknown-service for every token', () => {
+    const payload = 'p';
+    const header = signEnvelope(payload, { secret: SECRET, serviceId: SERVICE });
+    const result = verifyEnvelope(header, {
+      secret: SECRET,
+      allowedServices: [],
+      payload,
+    });
+    expect(result).toEqual({ ok: false, reason: 'unknown-service' });
+  });
+
   it('tampered payload → bad-signature', () => {
     const original = { amount: 100, to: 'alice' };
     const header = signEnvelope(original, { secret: SECRET, serviceId: SERVICE });

@@ -15,7 +15,7 @@ webhook-signature helper into a single small package.
   checks, timeoutMs?})` returning an Express handler that emits the
   documented JSON shape with per-check timeout.
 - **`webhook-signature`** — GitHub-style `X-...-Signature-256` HMAC
-  helpers (`computeSignature`, `verifySignature`,
+  helpers (`computeSignature`, `computeSignatureHex`, `verifySignature`,
   `generateWebhookSecret`). Used by inbound webhook endpoints; today
   only platform-api's pipeline webhook, but generic enough for any
   service.
@@ -45,7 +45,7 @@ service) consumes them as a versioned dependency rather than forking.
 
 ```sh
 npm install
-npm test            # 30+ tests (3 modules, full coverage)
+npm test            # 60+ tests (3 modules, full coverage)
 npm run build       # produces dist/
 ```
 
