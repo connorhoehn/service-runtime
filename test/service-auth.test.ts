@@ -360,4 +360,14 @@ describe('canonicalisation edge cases', () => {
     const c = __internal.canonicalise({ z: 9, a: 1, m: 5 });
     expect(c).toBe('{"a":1,"m":5,"z":9}');
   });
+
+  it('recursively sorts keys inside objects nested within arrays', () => {
+    const c = __internal.canonicalise({ list: [{ b: 1, a: 2 }, { d: 3, c: 4 }] });
+    expect(c).toBe('{"list":[{"a":2,"b":1},{"c":4,"d":3}]}');
+  });
+
+  it('handles null and boolean primitive values with sorted keys', () => {
+    const c = __internal.canonicalise({ z: null, a: true, m: false });
+    expect(c).toBe('{"a":true,"m":false,"z":null}');
+  });
 });

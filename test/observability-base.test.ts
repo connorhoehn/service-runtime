@@ -100,6 +100,23 @@ describe('createLogger', () => {
   });
 });
 
+describe('createLogger — context field merging', () => {
+  it('binds context fields into every log line (verified via pino bindings())', () => {
+    const log = createLogger({ service: 'ctx-svc', context: { traceId: 'abc-123', region: 'us-east-1' } });
+    const bindings = log.bindings();
+    expect(bindings.service).toBe('ctx-svc');
+    expect(bindings.traceId).toBe('abc-123');
+    expect(bindings.region).toBe('us-east-1');
+  });
+
+  it('bindings contain only service when no context is provided', () => {
+    const log = createLogger({ service: 'bare-svc' });
+    const bindings = log.bindings();
+    expect(bindings.service).toBe('bare-svc');
+    expect(Object.keys(bindings)).toEqual(['service']);
+  });
+});
+
 describe('createLogger — env var fallback', () => {
   const savedLogLevel = process.env.LOG_LEVEL;
 
