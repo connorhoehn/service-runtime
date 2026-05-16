@@ -66,6 +66,18 @@ describe('signEnvelope / verifyEnvelope — happy path', () => {
     expect(result).toEqual({ ok: true, serviceId: SERVICE });
   });
 
+  it('string payload signed ≠ object verified (type-isolation: no coercion)', () => {
+    const header = signEnvelope('user-123', { secret: SECRET, serviceId: SERVICE });
+    const result = verifyEnvelope(header, { secret: SECRET, allowedServices: ALLOWED, payload: { id: 'user-123' } });
+    expect(result).toEqual({ ok: false, reason: 'bad-signature' });
+  });
+
+  it('object payload signed ≠ string verified (type-isolation: no coercion)', () => {
+    const header = signEnvelope({ id: 'user-123' }, { secret: SECRET, serviceId: SERVICE });
+    const result = verifyEnvelope(header, { secret: SECRET, allowedServices: ALLOWED, payload: 'user-123' });
+    expect(result).toEqual({ ok: false, reason: 'bad-signature' });
+  });
+
   it('header format matches v1.<svc>.<ts>.<b64url(32 bytes)>', () => {
     const header = signEnvelope('x', { secret: SECRET, serviceId: SERVICE });
     const parts = header.split('.');

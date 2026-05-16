@@ -83,10 +83,10 @@ const token = signEnvelope(payload, {
 });
 req.headers[SERVICE_AUTH_HEADER] = token;
 
-// Inbound: verify before processing
-const result = verifyEnvelope(payload, {
+// Inbound: verify before processing — first arg is the header value; payload goes in opts
+const result = verifyEnvelope(req.headers[SERVICE_AUTH_HEADER], {
   secret: process.env.SERVICE_AUTH_SECRET!,   // or [newSecret, oldSecret] during rotation
-  header: req.headers[SERVICE_AUTH_HEADER],
+  payload,                                     // same payload object/string that was signed
   allowedServices: ['platform-api'],           // optional allowlist
 });
 if (!result.ok) return res.status(401).json({ error: result.reason });
