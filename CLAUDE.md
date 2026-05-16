@@ -7,7 +7,7 @@ is consumed by at least one other agent's repo.
 ## Commands
 
 ```sh
-npm test              # Jest — 139 tests, four test files
+npm test              # Jest — 140 tests, four test files
 npm run build         # tsc → dist/
 npm run typecheck     # tsc --noEmit (no emit, fast)
 npm run lint          # eslint src/ test/
