@@ -240,7 +240,7 @@ describe('verifyEnvelope — failure modes', () => {
   });
 
   describe('malformed headers', () => {
-    const cases: Array<[string, string]> = [
+    const cases: Array<[string, unknown]> = [
       ['empty string', ''],
       ['too few segments', 'v1.svc.123'],
       ['too many segments', 'v1.svc.123.mac.extra'],
@@ -249,10 +249,15 @@ describe('verifyEnvelope — failure modes', () => {
       ['empty serviceId', 'v1..123.AAAA'],
       ['mac with non-base64url chars', 'v1.svc.123.!!!badmac!!!'],
       ['mac wrong length (not 32 bytes after decode)', 'v1.svc.123.QUFB'], // "AAA" → 3 bytes
+      // Non-string inputs: Express req.headers values are string | string[] | undefined;
+      // the runtime typeof guard must handle all three without throwing.
+      ['undefined header (header absent from request)', undefined],
+      ['null header', null],
+      ['string[] header (header sent twice — duplicate HTTP headers)', ['v1.svc.123.abc', 'v1.svc.456.def']],
     ];
     for (const [name, header] of cases) {
       it(`malformed: ${name}`, () => {
-        const result = verifyEnvelope(header, {
+        const result = verifyEnvelope(header as unknown as string, {
           secret: SECRET,
           allowedServices: ALLOWED,
           payload: 'p',
