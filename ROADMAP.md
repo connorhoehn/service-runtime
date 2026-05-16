@@ -77,8 +77,13 @@ Goal: fill the known gaps before this library is stable enough to freeze.
       when all checks pass but at least one signals elevated concern (v0.1.2)
 - [x] Secret management: env-var naming convention documented in CLAUDE.md
       (`SERVICE_AUTH_SECRET`, `SERVICE_ID`, `WEBHOOK_SECRET`, `LOG_LEVEL`) (v0.1.2)
-- [ ] Tracing: document OTEL decision; add a `traceId` field convention to
-      `createLogger` context if the platform adopts a collector
+- [ ] **Tracing (R4, hub#183):** When the platform picks an OTEL backend, add a
+      `traceId` field to `createLogger` context so every log line carries the
+      trace ID automatically. Design note: `createLogger` already accepts
+      `context?: Record<string, unknown>` — callers would pass `{ traceId }`
+      there today. A future `createLoggerWithTrace(opts, getTraceId: () => string)`
+      overload could inject it automatically per-log. Defer until pipeline-worker
+      adopts OTEL (they'll define the `traceId` shape first).
 - [ ] Metrics: `prom-client` label-cardinality convention (defer until at
       least two services instrument the same counter)
 
@@ -91,6 +96,16 @@ and let consumers use minor-version ranges.
 
 - [ ] Remove all remaining spike-era comments from source files
 - [ ] Formal semver guarantee: majors only for breaking changes
+- [ ] **Ed25519 wire format (hub#184):** Add `ed25519.<svcId>.<keyId>.<ts>.<sig>`
+      as a second wire format alongside the existing `v1.*` HMAC format.
+      Design note (already in `src/service-auth.ts` comments): signers hold a
+      private Ed25519 key; verifiers fetch the matching public key from
+      event-catalog keyed by `(serviceId, keyId)`. The `verifyEnvelope` prefix
+      dispatch (`version === 'v1'` vs `version === 'ed25519'`) is already
+      designed — just not implemented. No API break: new format coexists with
+      `v1.*`; verifiers that don't support `ed25519` return `'malformed'`
+      (graceful degradation). Target: post-v1, coordinate with event-catalog
+      agent on the public-key registry API.
 - [ ] OpenAPI-like machine-readable export manifest (if needed by
       distributed-core k8s operator for service graph injection)
 - [ ] Tag `v1.0.0` and push
