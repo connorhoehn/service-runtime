@@ -70,7 +70,7 @@ live (createLogger + makeHealthHandler adopted in src/server.ts and
 src/utils/structured-logger.ts as of v0.1.1 pin). Remaining items:
 
 - [x] `observability-base` (`createLogger` + `makeHealthHandler`) — adopted ✅
-- [ ] Bump pin from v0.1.1 to v0.1.6 (handoff #49 sent)
+- [x] Bump pin from v0.1.1 to v0.1.6 (hub task done; consumers on v0.1.18 as of 2026-05-16)
 - [ ] `service-auth` — evaluate whether gateway-to-service calls need HMAC auth
 - [x] Add `observability-base` integration test against real Express (hub#179, commit 441b3e7)
 
