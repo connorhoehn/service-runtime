@@ -164,6 +164,33 @@ describe('createLogger — env var fallback', () => {
   });
 });
 
+describe('createLogger — development mode (isDev branch)', () => {
+  const savedNodeEnv = process.env.NODE_ENV;
+
+  afterEach(() => {
+    if (savedNodeEnv === undefined) {
+      delete process.env.NODE_ENV;
+    } else {
+      process.env.NODE_ENV = savedNodeEnv;
+    }
+  });
+
+  it('returns a functional logger in NODE_ENV=development with pino-pretty transport', () => {
+    process.env.NODE_ENV = 'development';
+    const log = createLogger({ service: 'dev-svc' });
+    expect(typeof log.info).toBe('function');
+    expect(typeof log.error).toBe('function');
+    expect(typeof log.child).toBe('function');
+    expect(log.level).toBe('info');
+  });
+
+  it('respects explicit level option in NODE_ENV=development', () => {
+    process.env.NODE_ENV = 'development';
+    const log = createLogger({ service: 'dev-svc', level: 'warn' });
+    expect(log.level).toBe('warn');
+  });
+});
+
 // ---------------------------------------------------------------------
 // makeHealthHandler
 // ---------------------------------------------------------------------
