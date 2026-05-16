@@ -360,6 +360,21 @@ describe('makeHealthHandler', () => {
     expect(getBody()!.checks[0].details).toEqual({ latencyMs: 5, host: 'db-1' });
   });
 
+  it('check returning ok:false (planned failure) → 503, details propagated, no error field', async () => {
+    const handler = makeHealthHandler({
+      service: 'test-svc',
+      version: '0.0.1',
+      checks: [{ name: 'db', check: async () => ({ ok: false, details: { reason: 'connection refused' } }) }],
+    });
+    const { res, getStatus, getBody } = makeMockRes();
+    await handler({}, res);
+    expect(getStatus()).toBe(503);
+    const report = getBody()!.checks[0];
+    expect(report.ok).toBe(false);
+    expect(report.details).toEqual({ reason: 'connection refused' });
+    expect(report.error).toBeUndefined();
+  });
+
   it('check that throws a non-Error primitive is serialised via String()', async () => {
     const handler = makeHealthHandler({
       service: 'test-svc',
