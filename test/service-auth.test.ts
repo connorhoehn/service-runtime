@@ -126,6 +126,56 @@ describe('verifyEnvelope — failure modes', () => {
     expect(result).toEqual({ ok: true, serviceId: SERVICE });
   });
 
+  describe('exact boundary conditions', () => {
+    const TTL_SEC = 60;
+    const TOLERANCE_SEC = 30;
+    const payload = 'boundary-test';
+
+    function tsSec(header: string): number {
+      return Number(header.split('.')[2]);
+    }
+
+    it('tsSec == nowSec - ttlSec (exactly at stale boundary) → ok', () => {
+      const header = signEnvelope(payload, { secret: SECRET, serviceId: SERVICE });
+      const ts = tsSec(header);
+      const result = verifyEnvelope(header, {
+        secret: SECRET, allowedServices: ALLOWED, payload,
+        ttlSec: TTL_SEC, nowMs: (ts + TTL_SEC) * 1000,
+      });
+      expect(result).toEqual({ ok: true, serviceId: SERVICE });
+    });
+
+    it('tsSec == nowSec - ttlSec - 1 (one second past stale boundary) → stale', () => {
+      const header = signEnvelope(payload, { secret: SECRET, serviceId: SERVICE });
+      const ts = tsSec(header);
+      const result = verifyEnvelope(header, {
+        secret: SECRET, allowedServices: ALLOWED, payload,
+        ttlSec: TTL_SEC, nowMs: (ts + TTL_SEC + 1) * 1000,
+      });
+      expect(result).toEqual({ ok: false, reason: 'stale' });
+    });
+
+    it('tsSec == nowSec + toleranceSec (exactly at future boundary) → ok', () => {
+      const header = signEnvelope(payload, { secret: SECRET, serviceId: SERVICE });
+      const ts = tsSec(header);
+      const result = verifyEnvelope(header, {
+        secret: SECRET, allowedServices: ALLOWED, payload,
+        toleranceSec: TOLERANCE_SEC, nowMs: (ts - TOLERANCE_SEC) * 1000,
+      });
+      expect(result).toEqual({ ok: true, serviceId: SERVICE });
+    });
+
+    it('tsSec == nowSec + toleranceSec + 1 (one second past future boundary) → future-skew', () => {
+      const header = signEnvelope(payload, { secret: SECRET, serviceId: SERVICE });
+      const ts = tsSec(header);
+      const result = verifyEnvelope(header, {
+        secret: SECRET, allowedServices: ALLOWED, payload,
+        toleranceSec: TOLERANCE_SEC, nowMs: (ts - TOLERANCE_SEC - 1) * 1000,
+      });
+      expect(result).toEqual({ ok: false, reason: 'future-skew' });
+    });
+  });
+
   it('unknown service (not in allowedServices) → unknown-service', () => {
     const payload = 'p';
     const header = signEnvelope(payload, { secret: SECRET, serviceId: 'rogue-service' });
