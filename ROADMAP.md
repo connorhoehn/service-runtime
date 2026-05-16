@@ -1,7 +1,7 @@
 # ROADMAP — @connorhoehn/service-runtime
 
 > Last updated: 2026-05-16
-> Current version: 0.1.8
+> Current version: 0.1.9
 
 This library provides cross-cutting runtime primitives (service auth,
 observability, webhook verification) shared across the platform. The
@@ -41,6 +41,8 @@ hand-rolled copies; agent context established.
       health checks, empty-body webhook, jest worker OOM cap (v0.1.6)
 - [x] Input validation hardening — `serviceId` dot guard in `signEnvelope`,
       non-plain-object guard in `stableStringify` (v0.1.7–0.1.8)
+- [x] Per-check `timeoutMs` override in `HealthCheck` interface — closes
+      docs/impl mismatch; individual checks can now override the global timeout (hub#339, v0.1.9)
 - [ ] Migrate `platform-api` off bespoke logger to `createLogger` (pending)
 - [ ] Migrate `pipeline-worker` off bespoke logger to `createLogger` (pending)
 
