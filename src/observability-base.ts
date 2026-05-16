@@ -49,6 +49,9 @@ export interface CreateLoggerOptions {
  * pure JSON.
  */
 export function createLogger(opts: CreateLoggerOptions): Logger {
+  if (!opts.service || !opts.service.trim()) {
+    throw new Error('createLogger: service name must be a non-empty string');
+  }
   const level = opts.level ?? process.env.LOG_LEVEL ?? 'info';
   const isDev = process.env.NODE_ENV === 'development';
 

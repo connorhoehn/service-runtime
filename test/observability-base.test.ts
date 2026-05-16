@@ -98,6 +98,14 @@ describe('createLogger', () => {
     expect(line.action).toBe('noop');
     expect(line.msg).toBe('hello');
   });
+
+  it('throws when service is an empty string', () => {
+    expect(() => createLogger({ service: '' })).toThrow(/service/i);
+  });
+
+  it('throws when service is whitespace-only', () => {
+    expect(() => createLogger({ service: '   ' })).toThrow(/service/i);
+  });
 });
 
 describe('createLogger — context field merging', () => {
