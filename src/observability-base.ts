@@ -208,6 +208,9 @@ export function makeHealthHandler(
   if (!opts.service || !opts.service.trim()) {
     throw new Error('makeHealthHandler: service name must be a non-empty string');
   }
+  if (!opts.version || !opts.version.trim()) {
+    throw new Error('makeHealthHandler: version must be a non-empty string');
+  }
   const timeoutMs = opts.timeoutMs ?? DEFAULT_TIMEOUT_MS;
 
   return async function healthHandler(_req: MinimalRequest, res: MinimalResponse): Promise<void> {
