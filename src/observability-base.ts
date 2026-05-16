@@ -1,5 +1,5 @@
 /**
- * Shared observability conventions (spike) — Block 0.
+ * Shared observability conventions.
  *
  * One-stop interface for `createLogger` + `makeHealthHandler` so every
  * service in the platform (gateway, platform-api, future split-outs)
@@ -11,23 +11,6 @@
  *     JSON output). Gateway's plain-JS `structured-logger.js` already
  *     wraps pino under the hood — adopting this API is mostly removing
  *     the bespoke wrapper.
- *
- * Migration sketch for `websocket-gateway/src/utils/structured-logger.js`
- * (3–5 call sites — do NOT migrate in this spike, just enumerated):
- *   1. The module-level `require('./structured-logger')` becomes
- *      `import { createLogger } from '@platform/observability-base'`
- *      (or `require` until ESM lands). Same `service` base field, just
- *      passed via opts now.
- *   2. The custom `.withContext(ctx)` method goes away — call sites use
- *      pino's standard `.child(ctx)` directly (already what withContext
- *      delegated to).
- *   3. `pino-pretty` dev-mode auto-detect stays — same try/catch dance
- *      lives inside `createLogger` here.
- *   4. The exported singleton becomes a factory call once at startup
- *      (`const log = createLogger({ service: 'gateway' })`); the rest
- *      of the gateway can keep importing that singleton from one file.
- *   5. `WSG_SERVICE_NAME` env var stops being read here — caller passes
- *      `service` explicitly; env-name choice moves to call site.
  *
  * Why this health JSON shape?
  *   - `service` + `version` make every probe self-describing — operators
@@ -44,7 +27,7 @@
  *   - Metrics: prom-client is already widely used; a shared metrics
  *     convention should follow a separate audit of label cardinality.
  *   - Tracing: needs a broader OTEL decision (collector? exporter?
- *     sampling?). Spike-locally not worth it.
+ *     sampling?). Defer until a platform OTEL backend is chosen.
  */
 
 import pino, { Logger, LoggerOptions } from 'pino';

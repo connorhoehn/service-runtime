@@ -7,10 +7,6 @@
 //   - webhook-signature: HMAC-SHA256 helpers for inbound webhook
 //     verification (used by pipeline webhook today; LVS / GitHub-style
 //     webhooks in any future service)
-//
-// All three started life as Block 0 spike libs in platform-api/src/lib/
-// and graduated to this shared package for M4.3a (the pipeline-worker
-// extraction's runtime dependency).
 
 export * from './service-auth';
 export * from './observability-base';

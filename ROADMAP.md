@@ -1,7 +1,7 @@
 # ROADMAP — @connorhoehn/service-runtime
 
 > Last updated: 2026-05-16
-> Current version: 0.1.6
+> Current version: 0.1.7
 
 This library provides cross-cutting runtime primitives (service auth,
 observability, webhook verification) shared across the platform. The
@@ -53,7 +53,7 @@ src/utils/structured-logger.ts as of v0.1.1 pin). Remaining items:
 - [x] `observability-base` (`createLogger` + `makeHealthHandler`) — adopted ✅
 - [ ] Bump pin from v0.1.1 to v0.1.6 (handoff #49 sent)
 - [ ] `service-auth` — evaluate whether gateway-to-service calls need HMAC auth
-- [ ] Add `observability-base` integration test against real Express (hub#179)
+- [x] Add `observability-base` integration test against real Express (hub#179, commit 441b3e7)
 
 ---
 
