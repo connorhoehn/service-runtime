@@ -139,6 +139,18 @@ describe('verifySignature', () => {
     expect(verifySignature(secret, body, 'sha256=abc')).toBe(false);
   });
 
+  it('returns true for an empty-body request (ping-style webhook)', () => {
+    const emptyBody = Buffer.alloc(0);
+    expect(verifySignature(secret, emptyBody, computeSignature(secret, emptyBody))).toBe(true);
+  });
+
+  it('returns false when empty-body signature does not match a non-empty body', () => {
+    const emptyBody = Buffer.alloc(0);
+    const nonEmptyBody = Buffer.from('{"event":"ping"}');
+    const emptySig = computeSignature(secret, emptyBody);
+    expect(verifySignature(secret, nonEmptyBody, emptySig)).toBe(false);
+  });
+
   it('SIGNATURE_HEADER constant is lowercase (Express header convention)', () => {
     expect(SIGNATURE_HEADER).toBe(SIGNATURE_HEADER.toLowerCase());
     expect(SIGNATURE_HEADER).toBe('x-pipeline-signature-256');
