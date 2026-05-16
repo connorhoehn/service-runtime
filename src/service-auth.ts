@@ -141,6 +141,9 @@ export function signEnvelope(
   if (!opts || !opts.secret || !opts.serviceId) {
     throw new Error('signEnvelope: secret and serviceId required');
   }
+  if (opts.serviceId.includes('.')) {
+    throw new Error('signEnvelope: serviceId must not contain "." (wire-format delimiter)');
+  }
   const tsSec = Math.floor(Date.now() / 1000);
   const payloadString = canonicalise(payload);
   const mac = macOver(opts.secret, opts.serviceId, tsSec, payloadString);

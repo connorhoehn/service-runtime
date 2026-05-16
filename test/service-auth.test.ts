@@ -298,6 +298,14 @@ describe('signEnvelope — input validation', () => {
   it('throws when serviceId is an empty string', () => {
     expect(() => signEnvelope('p', { secret: SECRET, serviceId: '' })).toThrow();
   });
+
+  it('throws when serviceId contains a dot (wire-format delimiter guard)', () => {
+    expect(() => signEnvelope('p', { secret: SECRET, serviceId: 'foo.bar' })).toThrow(/\./);
+  });
+
+  it('does not throw for a hyphenated serviceId (hyphens are valid)', () => {
+    expect(() => signEnvelope('p', { secret: SECRET, serviceId: 'foo-bar' })).not.toThrow();
+  });
 });
 
 describe('__internal.base64urlDecode — codec contract', () => {
