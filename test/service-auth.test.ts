@@ -355,4 +355,9 @@ describe('canonicalisation edge cases', () => {
   it('passes strings through unchanged', () => {
     expect(__internal.canonicalise('raw-string')).toBe('raw-string');
   });
+
+  it('sorts object keys alphabetically regardless of insertion order', () => {
+    const c = __internal.canonicalise({ z: 9, a: 1, m: 5 });
+    expect(c).toBe('{"a":1,"m":5,"z":9}');
+  });
 });
