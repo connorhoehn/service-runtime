@@ -361,6 +361,10 @@ describe('signEnvelope — input validation', () => {
     expect(() => signEnvelope('p', { secret: '', serviceId: SERVICE })).toThrow();
   });
 
+  it('throws when secret is whitespace-only', () => {
+    expect(() => signEnvelope('p', { secret: '   ', serviceId: SERVICE })).toThrow(/secret/i);
+  });
+
   it('throws when serviceId is an empty string', () => {
     expect(() => signEnvelope('p', { secret: SECRET, serviceId: '' })).toThrow();
   });

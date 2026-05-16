@@ -154,6 +154,9 @@ export function signEnvelope(
   if (!opts || !opts.secret || !opts.serviceId) {
     throw new Error('signEnvelope: secret and serviceId required');
   }
+  if (!opts.secret.trim()) {
+    throw new Error('signEnvelope: secret must be a non-empty, non-whitespace string');
+  }
   if (!opts.serviceId.trim()) {
     throw new Error('signEnvelope: serviceId must be a non-empty, non-whitespace string');
   }
