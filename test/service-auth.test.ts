@@ -446,6 +446,14 @@ describe('canonicalisation edge cases', () => {
     expect(() => __internal.canonicalise({ m: new Map([['a', 1]]) })).toThrow(/non-plain object.*Map/);
   });
 
+  it('throws for Set values (would silently serialize as {})', () => {
+    expect(() => __internal.canonicalise({ s: new Set([1, 2]) })).toThrow(/non-plain object.*Set/);
+  });
+
+  it('throws for RegExp values (would silently serialize as {})', () => {
+    expect(() => __internal.canonicalise({ r: /foo/i })).toThrow(/non-plain object.*RegExp/);
+  });
+
   it('plain object {} passes without throwing', () => {
     expect(() => __internal.canonicalise({ a: 1 })).not.toThrow();
   });
