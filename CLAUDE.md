@@ -7,7 +7,7 @@ is consumed by at least one other agent's repo.
 ## Commands
 
 ```sh
-npm test              # Jest — 115 tests, four test files
+npm test              # Jest — 117 tests, four test files
 npm run build         # tsc → dist/
 npm run typecheck     # tsc --noEmit (no emit, fast)
 npm run lint          # eslint src/ test/
@@ -88,7 +88,7 @@ req.headers[SERVICE_AUTH_HEADER] = token;
 const result = verifyEnvelope(req.headers[SERVICE_AUTH_HEADER.toLowerCase()], {
   secret: process.env.SERVICE_AUTH_SECRET!,   // or [newSecret, oldSecret] during rotation
   payload,                                     // same payload object/string that was signed
-  allowedServices: ['platform-api'],           // optional allowlist
+  allowedServices: ['platform-api'],           // required; restrict inbound calls to named services
 });
 if (!result.ok) return res.status(401).json({ error: result.reason });
 ```

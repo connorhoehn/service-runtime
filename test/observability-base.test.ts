@@ -185,6 +185,14 @@ describe('makeHealthHandler', () => {
     check: async () => ({ ok: true, degraded: true, details: { queueDepth: 9000 } }),
   };
 
+  it('throws when service is an empty string', () => {
+    expect(() => makeHealthHandler({ service: '', version: '1.0.0', checks: [] })).toThrow(/service/i);
+  });
+
+  it('throws when service is whitespace-only', () => {
+    expect(() => makeHealthHandler({ service: '   ', version: '1.0.0', checks: [] })).toThrow(/service/i);
+  });
+
   it('all checks pass → 200 healthy', async () => {
     const handler = makeHealthHandler({
       service: 'test-svc',

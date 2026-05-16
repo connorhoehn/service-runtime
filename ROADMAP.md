@@ -1,7 +1,7 @@
 # ROADMAP — @connorhoehn/service-runtime
 
 > Last updated: 2026-05-16
-> Current version: 0.1.14
+> Current version: 0.1.16
 
 This library provides cross-cutting runtime primitives (service auth,
 observability, webhook verification) shared across the platform. The
@@ -49,6 +49,9 @@ hand-rolled copies; agent context established.
 - [x] Docs: correct `ttlSec` quick-reference comment (informational on signer, enforced on
       verifier); fix inbound `req.headers` read to use `.toLowerCase()` (hub#436, hub#440,
       v0.1.11–0.1.12)
+- [x] Input validation hardening wave 2 — `createLogger` and `makeHealthHandler` throw
+      immediately on empty/whitespace-only service name instead of silently producing
+      `"service":""` in every log line / health response (hub#470, hub#479, v0.1.15–0.1.16)
 - [ ] Migrate `platform-api` off bespoke logger to `createLogger` (pending)
 - [ ] Migrate `pipeline-worker` off bespoke logger to `createLogger` (pending)
 
