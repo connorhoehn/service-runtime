@@ -272,6 +272,9 @@ describe('verifyEnvelope — failure modes', () => {
       ['wrong version', 'v2.svc.123.AAAA'],
       ['non-numeric timestamp', 'v1.svc.notanumber.AAAA'],
       ['empty serviceId', 'v1..123.AAAA'],
+      ['empty tsStr', 'v1.svc..AAAA'],
+      ['empty macB64', 'v1.svc.123.'],
+      ['Infinity timestamp (astronomically large digit string)', `v1.svc.${'9'.repeat(400)}.AAAA`],
       ['mac with non-base64url chars', 'v1.svc.123.!!!badmac!!!'],
       ['mac wrong length (not 32 bytes after decode)', 'v1.svc.123.QUFB'], // "AAA" → 3 bytes
       // Non-string inputs: Express req.headers values are string | string[] | undefined;
