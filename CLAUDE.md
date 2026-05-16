@@ -46,6 +46,27 @@ Pre-1.0. Bump `package.json` version on every API-surface change:
 
 After bumping, build (`npm run build`) and push so consumers can pin the new tag.
 
+## Env-var conventions
+
+All consuming services should read secrets from the following env vars.
+The names are not enforced by this library (callers supply values to the
+functions), but the convention keeps rotation scripts, runbooks, and
+Kubernetes secret mounts uniform across the platform.
+
+| Env var | Used by | Purpose |
+|---|---|---|
+| `SERVICE_AUTH_SECRET` | All services calling `signEnvelope` / `verifyEnvelope` | Shared HMAC-SHA256 key for inter-service auth. Rotate by passing `[newSecret, oldSecret]` to `verifyEnvelope` during cutover. |
+| `SERVICE_ID` | All services calling `signEnvelope` | Identifies the signing service in the auth envelope (e.g. `platform-api`, `pipeline-worker`). |
+| `WEBHOOK_SECRET` | Services calling `verifySignature` | 64-hex-char secret for inbound webhook verification. Mint with `generateWebhookSecret()`. |
+| `LOG_LEVEL` | All services calling `createLogger` | Pino log level (`trace`, `debug`, `info`, `warn`, `error`). Defaults to `info` if unset. |
+
+**Key rotation sequence for `SERVICE_AUTH_SECRET`:**
+
+1. Generate new secret (e.g. `openssl rand -hex 32`).
+2. Update verifiers first: set `secret: [newSecret, oldSecret]` in `verifyEnvelope` calls and deploy.
+3. Update signers: set `SERVICE_AUTH_SECRET=<newSecret>` and deploy staggered.
+4. Once all signers are on the new secret, drop `oldSecret` from the verifier array.
+
 ## Key design decisions
 
 - **`signEnvelope`/`verifyEnvelope`** use HMAC-SHA256 over JWT intentionally —
@@ -58,6 +79,6 @@ After bumping, build (`npm run build`) and push so consumers can pin the new tag
   signers, drop old secret.
 - **`makeHealthHandler`** runs all checks in parallel with per-check timeouts
   so one slow dependency can't hang the entire probe.
-- **`pino-pretty`** is try-required in dev mode but is NOT listed as a
-  devDependency — install it locally if you want pretty-printed logs
-  during development.
+- **`pino-pretty`** is a devDependency and is try-required in
+  `NODE_ENV=development`. Production stays pure JSON. Removing pino-pretty
+  from devDependencies silently breaks dev-mode logging — don't.
