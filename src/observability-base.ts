@@ -16,8 +16,8 @@
  *   - `service` + `version` make every probe self-describing — operators
  *     skimming JSON in a terminal know which service replied.
  *   - `status` is a tri-state enum (`healthy` | `degraded` | `unhealthy`)
- *     so we can introduce ok-with-warning later without breaking the
- *     contract. v1 only emits `healthy` and `unhealthy`.
+ *     so monitoring integrations can distinguish elevated-concern from
+ *     outright failure without a breaking change to the response shape.
  *   - `checks[]` carries per-dep `ok` + `durationMs` + `error` so a
  *     dashboard can chart latency per check and surface failure reasons
  *     without re-running the probe.
