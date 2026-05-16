@@ -66,6 +66,12 @@ describe('signEnvelope / verifyEnvelope — happy path', () => {
     expect(result).toEqual({ ok: true, serviceId: SERVICE });
   });
 
+  it('round-trips an empty string payload (MAC input is "svc.ts." with trailing dot)', () => {
+    const header = signEnvelope('', { secret: SECRET, serviceId: SERVICE });
+    const result = verifyEnvelope(header, { secret: SECRET, allowedServices: ALLOWED, payload: '' });
+    expect(result).toEqual({ ok: true, serviceId: SERVICE });
+  });
+
   it('string payload signed ≠ object verified (type-isolation: no coercion)', () => {
     const header = signEnvelope('user-123', { secret: SECRET, serviceId: SERVICE });
     const result = verifyEnvelope(header, { secret: SECRET, allowedServices: ALLOWED, payload: { id: 'user-123' } });

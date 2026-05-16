@@ -44,7 +44,7 @@ service) consumes them as a versioned dependency rather than forking.
 
 ```sh
 npm install
-npm test            # 102 tests (4 test files, full coverage)
+npm test            # 106 tests (4 test files, full coverage)
 npm run build       # produces dist/
 ```
 
