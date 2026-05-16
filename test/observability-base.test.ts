@@ -263,6 +263,30 @@ describe('makeHealthHandler', () => {
     expect(resolvers).toHaveLength(2);
   });
 
+  it('uses durationMs from the check result when provided (passthrough, not wall-clock)', async () => {
+    const handler = makeHealthHandler({
+      service: 'test-svc',
+      version: '0.0.1',
+      checks: [{ name: 'self-timed', check: async () => ({ ok: true, durationMs: 999 }) }],
+    });
+    const { res, getBody } = makeMockRes();
+    await handler({}, res);
+    expect(getBody()!.checks[0].durationMs).toBe(999);
+  });
+
+  it('degraded flag is suppressed in the report when check also returns ok: false', async () => {
+    const handler = makeHealthHandler({
+      service: 'test-svc',
+      version: '0.0.1',
+      checks: [{ name: 'failed-degraded', check: async () => ({ ok: false, degraded: true }) }],
+    });
+    const { res, getBody } = makeMockRes();
+    await handler({}, res);
+    const report = getBody()!.checks[0];
+    expect(report.ok).toBe(false);
+    expect(report.degraded).toBeUndefined();
+  });
+
   it('no checks → 200 healthy with empty checks array', async () => {
     const handler = makeHealthHandler({
       service: 'test-svc',
