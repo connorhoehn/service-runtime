@@ -64,15 +64,11 @@ export function verifySignature(
   if (!headerValue.startsWith('sha256=')) return false;
 
   const expected = computeSignature(secret, rawBody);
-  // Equal-length is a precondition for `timingSafeEqual` — comparing buffers
-  // of different lengths throws, so reject early.
-  if (expected.length !== headerValue.length) return false;
-
   const a = Buffer.from(expected);
   const b = Buffer.from(headerValue);
-  try {
-    return timingSafeEqual(a, b);
-  } catch {
-    return false;
-  }
+  // Buffer byte-length must match before timingSafeEqual — multi-byte chars in
+  // headerValue can make Buffer.byteLength > string .length, bypassing a
+  // char-count check and causing timingSafeEqual to throw.
+  if (a.length !== b.length) return false;
+  return timingSafeEqual(a, b);
 }

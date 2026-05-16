@@ -134,9 +134,17 @@ describe('verifySignature', () => {
     expect(verifySignature(secret, body, sig)).toBe(false);
   });
 
-  it('returns false for a header of different length (no crash)', () => {
-    // timingSafeEqual throws on length mismatch — verifySignature must absorb it.
+  it('returns false for a header of different byte-length (short)', () => {
+    // Buffer byte-length guard rejects before reaching timingSafeEqual.
     expect(verifySignature(secret, body, 'sha256=abc')).toBe(false);
+  });
+
+  it('returns false for a header with same char-length but larger byte-length (multi-byte chars)', () => {
+    // 'sha256=' (7 chars) + 64 × 'é' (64 chars, but 128 UTF-8 bytes) = 71 chars, 135 bytes.
+    // expected is 71 chars and 71 bytes; buffers differ in byte-length → returns false.
+    const multiByteHeader = 'sha256=' + 'é'.repeat(64);
+    expect(multiByteHeader.length).toBe(validHeader().length); // same char count
+    expect(verifySignature(secret, body, multiByteHeader)).toBe(false);
   });
 
   it('returns true for an empty-body request (ping-style webhook)', () => {
