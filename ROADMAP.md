@@ -1,7 +1,7 @@
 # ROADMAP — @connorhoehn/service-runtime
 
 > Last updated: 2026-05-16
-> Current version: 0.1.7
+> Current version: 0.1.8
 
 This library provides cross-cutting runtime primitives (service auth,
 observability, webhook verification) shared across the platform. The
@@ -39,6 +39,8 @@ hand-rolled copies; agent context established.
       known-vector, rotation edge cases (v0.1.3–0.1.5)
 - [x] Test hardening wave 2 — base64urlDecode codec, LOG_LEVEL env var, parallel
       health checks, empty-body webhook, jest worker OOM cap (v0.1.6)
+- [x] Input validation hardening — `serviceId` dot guard in `signEnvelope`,
+      non-plain-object guard in `stableStringify` (v0.1.7–0.1.8)
 - [ ] Migrate `platform-api` off bespoke logger to `createLogger` (pending)
 - [ ] Migrate `pipeline-worker` off bespoke logger to `createLogger` (pending)
 
@@ -94,7 +96,7 @@ Goal: fill the known gaps before this library is stable enough to freeze.
 Goal: the public API is stable enough to remove the "no `^` ranges" policy
 and let consumers use minor-version ranges.
 
-- [ ] Remove all remaining spike-era comments from source files
+- [x] Remove all remaining spike-era comments from source files (hub#241, commit 296ec98, v0.1.7)
 - [ ] Formal semver guarantee: majors only for breaking changes
 - [ ] **Ed25519 wire format (hub#184):** Add `ed25519.<svcId>.<keyId>.<ts>.<sig>`
       as a second wire format alongside the existing `v1.*` HMAC format.
