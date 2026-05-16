@@ -7,7 +7,7 @@ is consumed by at least one other agent's repo.
 ## Commands
 
 ```sh
-npm test              # Jest — 90 tests, four test files
+npm test              # Jest — 94 tests, four test files
 npm run build         # tsc → dist/
 npm run typecheck     # tsc --noEmit (no emit, fast)
 npm run lint          # eslint src/ test/
@@ -71,7 +71,11 @@ Kubernetes secret mounts uniform across the platform.
 
 - **`signEnvelope`/`verifyEnvelope`** use HMAC-SHA256 over JWT intentionally —
   smaller wire format (~80 bytes vs ~200), no `alg:none` footgun, direct
-  control over TTL and clock-skew knobs.
+  control over TTL and clock-skew knobs. Wire format:
+  `v1.<serviceId>.<unixTsSec>.<base64url(HMAC-SHA256(secret, "<serviceId>.<unixTsSec>.<payloadString>"))>`
+  where `payloadString` is sorted-key JSON for objects or the raw string for
+  string payloads. The timestamp appears inside the MAC input so replay
+  attacks can't combine a valid MAC with a fake timestamp.
 - **Payload canonicalisation** (sorted-key JSON) means two structurally-equal
   bodies sign identically; key-order differences don't break verification.
 - **`secret: string | string[]`** on the verifier enables zero-downtime key

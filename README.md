@@ -1,8 +1,7 @@
 # @connorhoehn/service-runtime
 
-Cross-cutting service runtime primitives shared across the platform.
-Bundles the Block 0 spike libs (designed for sharing) plus the
-webhook-signature helper into a single small package.
+Shared service runtime primitives for the platform — auth, structured
+logging, and webhook verification in one versioned dependency.
 
 ## What's in the box
 
@@ -45,7 +44,7 @@ service) consumes them as a versioned dependency rather than forking.
 
 ```sh
 npm install
-npm test            # 90 tests (4 test files, full coverage)
+npm test            # 94 tests (4 test files, full coverage)
 npm run build       # produces dist/
 ```
 
