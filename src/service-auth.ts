@@ -94,6 +94,11 @@ function stableStringify(value: unknown): string {
   if (Array.isArray(value)) {
     return '[' + value.map((v) => stableStringify(v)).join(',') + ']';
   }
+  const proto = Object.getPrototypeOf(value);
+  if (proto !== null && proto !== Object.prototype) {
+    const name = (value as object).constructor?.name ?? 'unknown';
+    throw new Error(`canonicalise: non-plain object (${name}) — convert to a plain object or use JSON-serializable types`);
+  }
   const keys = Object.keys(value as Record<string, unknown>).sort();
   const parts: string[] = [];
   for (const k of keys) {

@@ -370,4 +370,21 @@ describe('canonicalisation edge cases', () => {
     const c = __internal.canonicalise({ z: null, a: true, m: false });
     expect(c).toBe('{"a":true,"m":false,"z":null}');
   });
+
+  it('throws for Date values (would silently serialize as {})', () => {
+    expect(() => __internal.canonicalise({ ts: new Date() })).toThrow(/non-plain object.*Date/);
+  });
+
+  it('throws for Map values (would silently serialize as {})', () => {
+    expect(() => __internal.canonicalise({ m: new Map([['a', 1]]) })).toThrow(/non-plain object.*Map/);
+  });
+
+  it('plain object {} passes without throwing', () => {
+    expect(() => __internal.canonicalise({ a: 1 })).not.toThrow();
+  });
+
+  it('null-prototype object is treated as plain and keys are sorted', () => {
+    const obj = Object.assign(Object.create(null) as object, { z: 1, a: 2 });
+    expect(__internal.canonicalise(obj)).toBe('{"a":2,"z":1}');
+  });
 });
