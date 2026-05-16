@@ -4,6 +4,7 @@ import {
   createLogger,
   makeHealthHandler,
   HealthCheck,
+  HealthCheckResult,
   HealthBody,
   MinimalResponse,
 } from '../src/observability-base';
@@ -228,6 +229,35 @@ describe('makeHealthHandler', () => {
     await handler({}, res);
     expect(getStatus()).toBe(503);
     expect(getBody()!.status).toBe('unhealthy');
+  });
+
+  it('runs checks in parallel — both check functions start before any resolves', async () => {
+    let startedCount = 0;
+    const resolvers: Array<(r: HealthCheckResult) => void> = [];
+
+    const makeDelayedCheck = (name: string): HealthCheck => ({
+      name,
+      check: () => {
+        startedCount++;
+        return new Promise<HealthCheckResult>((resolve) => { resolvers.push(resolve); });
+      },
+    });
+
+    const handler = makeHealthHandler({
+      service: 'test-svc',
+      version: '0.0.1',
+      checks: [makeDelayedCheck('p1'), makeDelayedCheck('p2')],
+    });
+    const { res } = makeMockRes();
+    const promise = handler({}, res);
+
+    // Promise.all starts all checks synchronously before yielding. If the
+    // implementation were sequential awaits, startedCount would be 1 here.
+    expect(startedCount).toBe(2);
+
+    for (const resolve of resolvers) resolve({ ok: true });
+    await promise;
+    expect(resolvers).toHaveLength(2);
   });
 
   it('no checks → 200 healthy with empty checks array', async () => {
