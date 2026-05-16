@@ -300,6 +300,39 @@ describe('signEnvelope — input validation', () => {
   });
 });
 
+describe('__internal.base64urlDecode — codec contract', () => {
+  it('round-trips a Buffer through base64url encode then decode', () => {
+    const original = Buffer.from([0x01, 0x02, 0x03, 0xfe, 0xff]);
+    const encoded = __internal.base64url(original);
+    const decoded = __internal.base64urlDecode(encoded);
+    expect(decoded).not.toBeNull();
+    expect(decoded!.equals(original)).toBe(true);
+  });
+
+  it('empty string → null', () => {
+    expect(__internal.base64urlDecode('')).toBeNull();
+  });
+
+  it('standard base64 padding character (=) → null', () => {
+    // base64url strips padding; a literal = is not in [A-Za-z0-9_-]
+    expect(__internal.base64urlDecode('QUFB=')).toBeNull();
+  });
+
+  it('non-base64url characters (!, +, /) → null', () => {
+    expect(__internal.base64urlDecode('abc!')).toBeNull();
+    expect(__internal.base64urlDecode('ab+c')).toBeNull();
+    expect(__internal.base64urlDecode('ab/c')).toBeNull();
+  });
+
+  it('known 4-char input decodes to 3 bytes', () => {
+    // 'QUFB' is base64 for [0x41, 0x41, 0x41] (three ASCII 'A' bytes)
+    const decoded = __internal.base64urlDecode('QUFB');
+    expect(decoded).not.toBeNull();
+    expect(decoded!.length).toBe(3);
+    expect(decoded!.every((b) => b === 0x41)).toBe(true);
+  });
+});
+
 describe('canonicalisation edge cases', () => {
   it('omits undefined object values (mirrors JSON.stringify behaviour)', () => {
     const c = __internal.canonicalise({ a: 1, b: undefined, c: 3 });
