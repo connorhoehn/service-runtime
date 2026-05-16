@@ -1,6 +1,4 @@
-// platform-api/src/lib/webhookSignature.ts
-//
-// HMAC-SHA256 signature helpers for the public pipeline webhook endpoint.
+// HMAC-SHA256 signature helpers for inbound webhook verification.
 //
 // Convention follows GitHub's webhooks: every request carries an
 // `X-Pipeline-Signature-256` header of the form `sha256=<hex>` where the hex
@@ -8,10 +6,8 @@
 // `crypto.timingSafeEqual` against the recomputed digest to avoid leaking
 // information through string-comparison timing.
 //
-// Secrets are 32-byte (64-hex-char) random values minted server-side the
-// first time a webhook trigger binding is saved (see pipelineDefinitions.ts).
-// Phase 1 behavior is preserved when a binding has no secret — the route
-// accepts the request unsigned so existing dev fixtures keep working.
+// Secrets are 32-byte (64-hex-char) random values. Whether to accept unsigned
+// requests is the caller's routing concern, not this library's.
 
 import {
   createHmac,
