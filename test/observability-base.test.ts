@@ -324,6 +324,31 @@ describe('makeHealthHandler', () => {
     expect(body.checks).toEqual([]);
   });
 
+  it('details field from check result is propagated to the report', async () => {
+    const handler = makeHealthHandler({
+      service: 'test-svc',
+      version: '0.0.1',
+      checks: [{ name: 'db', check: async () => ({ ok: true, details: { latencyMs: 5, host: 'db-1' } }) }],
+    });
+    const { res, getBody } = makeMockRes();
+    await handler({}, res);
+    expect(getBody()!.checks[0].details).toEqual({ latencyMs: 5, host: 'db-1' });
+  });
+
+  it('check that throws a non-Error primitive is serialised via String()', async () => {
+    const handler = makeHealthHandler({
+      service: 'test-svc',
+      version: '0.0.1',
+      checks: [{ name: 'cache', check: async () => { throw 'cache unavailable'; } }],
+    });
+    const { res, getStatus, getBody } = makeMockRes();
+    await handler({}, res);
+    expect(getStatus()).toBe(503);
+    const report = getBody()!.checks[0];
+    expect(report.ok).toBe(false);
+    expect(report.error).toBe('cache unavailable');
+  });
+
   it('per-check timeoutMs overrides global when lower (check times out at per-check boundary)', async () => {
     const handler = makeHealthHandler({
       service: 'test-svc',
