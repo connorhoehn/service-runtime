@@ -106,6 +106,12 @@ and let consumers use minor-version ranges.
       `v1.*`; verifiers that don't support `ed25519` return `'malformed'`
       (graceful degradation). Target: post-v1, coordinate with event-catalog
       agent on the public-key registry API.
+- [ ] **distributed-core service-auth (hub#185, deferred post-v1):** Operator
+      decision 2026-05-16 — Option B chosen. The k8s operator does not adopt
+      service-auth pre-v1. Rationale: operator is still bootstrapping (no real
+      controller-to-service HTTP calls yet); auth patterns should be defined
+      once the operator's API surface is stable. Revisit when dc-k8s-operator
+      reaches v1 and needs to call service HTTP endpoints directly.
 - [ ] OpenAPI-like machine-readable export manifest (if needed by
       distributed-core k8s operator for service graph injection)
 - [ ] Tag `v1.0.0` and push
