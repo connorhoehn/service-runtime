@@ -121,6 +121,11 @@ describe('makeHealthHandler', () => {
       }),
   };
 
+  const degradedCheck: HealthCheck = {
+    name: 'always-degraded',
+    check: async () => ({ ok: true, degraded: true, details: { queueDepth: 9000 } }),
+  };
+
   it('all checks pass → 200 healthy', async () => {
     const handler = makeHealthHandler({
       service: 'test-svc',
@@ -170,6 +175,35 @@ describe('makeHealthHandler', () => {
     expect(timedOut!.ok).toBe(false);
     expect(timedOut!.error).toMatch(/timed out/i);
     expect(timedOut!.durationMs).toBeGreaterThanOrEqual(40);
+  });
+
+  it('all checks pass, one degraded → 200 degraded', async () => {
+    const handler = makeHealthHandler({
+      service: 'test-svc',
+      version: '0.1.2',
+      checks: [okCheck, degradedCheck],
+    });
+    const { res, getStatus, getBody } = makeMockRes();
+    await handler({}, res);
+    expect(getStatus()).toBe(200);
+    const body = getBody()!;
+    expect(body.status).toBe('degraded');
+    const dg = body.checks.find((c) => c.name === 'always-degraded');
+    expect(dg).toBeDefined();
+    expect(dg!.ok).toBe(true);
+    expect(dg!.degraded).toBe(true);
+  });
+
+  it('one failed, one degraded → 503 unhealthy (failure takes priority)', async () => {
+    const handler = makeHealthHandler({
+      service: 'test-svc',
+      version: '0.1.2',
+      checks: [failCheck, degradedCheck],
+    });
+    const { res, getStatus, getBody } = makeMockRes();
+    await handler({}, res);
+    expect(getStatus()).toBe(503);
+    expect(getBody()!.status).toBe('unhealthy');
   });
 
   it('body schema matches the documented shape', async () => {

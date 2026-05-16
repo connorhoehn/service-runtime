@@ -111,6 +111,8 @@ export function createLogger(opts: CreateLoggerOptions): Logger {
 
 export interface HealthCheckResult {
   ok: boolean;
+  /** When true and ok is also true, the handler emits 'degraded' status. */
+  degraded?: boolean;
   details?: unknown;
   durationMs?: number;
 }
@@ -125,6 +127,7 @@ export type HealthStatus = 'healthy' | 'degraded' | 'unhealthy';
 export interface HealthCheckReport {
   name: string;
   ok: boolean;
+  degraded?: boolean;
   details?: unknown;
   durationMs: number;
   error?: string;
@@ -186,6 +189,9 @@ async function runCheckWithTimeout(
       ok: result.ok === true,
       durationMs,
     };
+    if (result.degraded === true && result.ok === true) {
+      report.degraded = true;
+    }
     if (result.details !== undefined) {
       report.details = result.details;
     }
@@ -218,9 +224,8 @@ export function makeHealthHandler(
     );
 
     const anyFailed = reports.some((r) => !r.ok);
-    // v1: any failure ⇒ unhealthy. 'degraded' is reserved for future
-    // ok-with-warning signal but never emitted today.
-    const status: HealthStatus = anyFailed ? 'unhealthy' : 'healthy';
+    const anyDegraded = reports.some((r) => r.degraded === true);
+    const status: HealthStatus = anyFailed ? 'unhealthy' : anyDegraded ? 'degraded' : 'healthy';
     const httpCode = status === 'unhealthy' ? 503 : 200;
 
     const body: HealthBody = {
