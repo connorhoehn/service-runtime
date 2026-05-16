@@ -1,7 +1,7 @@
 # ROADMAP — @connorhoehn/service-runtime
 
-> Last updated: 2026-05-15
-> Current version: 0.1.1
+> Last updated: 2026-05-16
+> Current version: 0.1.5
 
 This library provides cross-cutting runtime primitives (service auth,
 observability, webhook verification) shared across the platform. The
@@ -31,10 +31,14 @@ Goal: existing platform-api and pipeline-worker callers are migrated off
 hand-rolled copies; agent context established.
 
 - [x] Bootstrap agent context — CLAUDE.md, ROADMAP.md, CONSTITUTION.md (this task)
+- [x] Add `pino-pretty` to devDependencies so `createLogger` dev-mode path
+      works locally without silent JSON fallback (v0.1.1)
+- [x] Document env-var naming conventions in CLAUDE.md (v0.1.2)
+- [x] Export `computeSignatureHex` — raw hex digest without `sha256=` prefix (v0.1.3)
+- [x] Test hardening — constants pinned, boundary conditions, MAC wire-format
+      known-vector, rotation edge cases (v0.1.3–0.1.5)
 - [ ] Migrate `platform-api` off bespoke logger to `createLogger` (pending)
 - [ ] Migrate `pipeline-worker` off bespoke logger to `createLogger` (pending)
-- [ ] Add `pino-pretty` to devDependencies so `createLogger` dev-mode path
-      is testable locally without silent fallback
 
 ---
 
@@ -65,14 +69,14 @@ adopt all three modules at boot rather than hand-rolling each.
 
 Goal: fill the known gaps before this library is stable enough to freeze.
 
-- [ ] `makeHealthHandler`: expose `degraded` status for ok-with-warning
-      (currently emitted never; consumer demand gates this)
+- [x] `makeHealthHandler`: `degraded` status — HTTP 200 with `status: 'degraded'`
+      when all checks pass but at least one signals elevated concern (v0.1.2)
+- [x] Secret management: env-var naming convention documented in CLAUDE.md
+      (`SERVICE_AUTH_SECRET`, `SERVICE_ID`, `WEBHOOK_SECRET`, `LOG_LEVEL`) (v0.1.2)
 - [ ] Tracing: document OTEL decision; add a `traceId` field convention to
       `createLogger` context if the platform adopts a collector
 - [ ] Metrics: `prom-client` label-cardinality convention (defer until at
       least two services instrument the same counter)
-- [ ] Secret management: document env-var naming convention for HMAC keys
-      (`SERVICE_RUNTIME_AUTH_SECRET`, etc.) across all callers
 
 ---
 
