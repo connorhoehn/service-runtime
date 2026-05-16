@@ -1,4 +1,6 @@
 import { Writable } from 'stream';
+import { createServer, get as httpGet, IncomingMessage } from 'http';
+import type { AddressInfo } from 'net';
 import pino from 'pino';
 import {
   createLogger,
@@ -6,6 +8,7 @@ import {
   HealthCheck,
   HealthCheckResult,
   HealthBody,
+  MinimalRequest,
   MinimalResponse,
 } from '../src/observability-base';
 
@@ -299,5 +302,66 @@ describe('makeHealthHandler', () => {
       expect(typeof c.ok).toBe('boolean');
       expect(typeof c.durationMs).toBe('number');
     }
+  });
+});
+
+// ---------------------------------------------------------------------
+// Real-HTTP integration — Node http adapter (no express dep needed)
+// ---------------------------------------------------------------------
+
+describe('makeHealthHandler — real HTTP integration', () => {
+  it('serves correct status code + JSON body over a real TCP socket', async () => {
+    const handler = makeHealthHandler({
+      service: 'integration-test',
+      version: '1.0.0',
+      checks: [{ name: 'db', check: async () => ({ ok: true, details: { latencyMs: 1 } }) }],
+    });
+
+    await new Promise<void>((resolve, reject) => {
+      const server = createServer((nodeReq, nodeRes) => {
+        const req: MinimalRequest = { url: nodeReq.url, method: nodeReq.method };
+        const res: MinimalResponse = {
+          status(code: number) {
+            nodeRes.statusCode = code;
+            return res;
+          },
+          json(body: unknown) {
+            nodeRes.setHeader('Content-Type', 'application/json');
+            nodeRes.end(JSON.stringify(body));
+          },
+        };
+        handler(req, res).catch(reject);
+      });
+
+      server.listen(0, '127.0.0.1', () => {
+        const { port } = server.address() as AddressInfo;
+        let raw = '';
+        const clientReq = httpGet(
+          `http://127.0.0.1:${port}/health`,
+          (res: IncomingMessage) => {
+            res.setEncoding('utf8');
+            res.on('data', (chunk: string) => { raw += chunk; });
+            res.on('end', () => {
+              try {
+                expect(res.statusCode).toBe(200);
+                expect(res.headers['content-type']).toBe('application/json');
+                const body = JSON.parse(raw) as HealthBody;
+                expect(body.status).toBe('healthy');
+                expect(body.service).toBe('integration-test');
+                expect(body.version).toBe('1.0.0');
+                expect(body.checks).toHaveLength(1);
+                expect(body.checks[0].name).toBe('db');
+                server.close();
+                resolve();
+              } catch (e) {
+                server.close();
+                reject(e);
+              }
+            });
+          },
+        );
+        clientReq.on('error', (e: Error) => { server.close(); reject(e); });
+      });
+    });
   });
 });
