@@ -123,6 +123,15 @@ describe('createLogger — context field merging', () => {
     expect(bindings.service).toBe('bare-svc');
     expect(Object.keys(bindings)).toEqual(['service']);
   });
+
+  it('child logger inherits service and context bindings from parent', () => {
+    const log = createLogger({ service: 'parent-svc', context: { region: 'us-east-1' } });
+    const child = log.child({ requestId: 'req-abc' });
+    const bindings = child.bindings();
+    expect(bindings.service).toBe('parent-svc');
+    expect(bindings.region).toBe('us-east-1');
+    expect(bindings.requestId).toBe('req-abc');
+  });
 });
 
 describe('createLogger — env var fallback', () => {
