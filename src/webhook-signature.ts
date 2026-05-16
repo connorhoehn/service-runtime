@@ -35,14 +35,22 @@ export function generateWebhookSecret(): string {
 }
 
 /**
+ * Compute the raw HMAC-SHA256 hex digest for a (secret, rawBody) pair,
+ * without the `sha256=` prefix. Useful when the caller needs just the digest
+ * for logging, forwarding, or building a custom header format.
+ */
+export function computeSignatureHex(secret: string, rawBody: Buffer): string {
+  return createHmac('sha256', secret).update(rawBody).digest('hex');
+}
+
+/**
  * Compute the canonical signature header value for a (secret, rawBody) pair.
  * Returned as `sha256=<hex>` so callers can compare verbatim against the
  * incoming header. Useful for tests and for any internal call site that
  * forwards a webhook payload back into the route.
  */
 export function computeSignature(secret: string, rawBody: Buffer): string {
-  const digest = createHmac('sha256', secret).update(rawBody).digest('hex');
-  return `sha256=${digest}`;
+  return `sha256=${computeSignatureHex(secret, rawBody)}`;
 }
 
 /**

@@ -6,6 +6,7 @@
 import {
   SIGNATURE_HEADER,
   computeSignature,
+  computeSignatureHex,
   generateWebhookSecret,
   verifySignature,
 } from '../src/webhook-signature';
@@ -63,6 +64,29 @@ describe('computeSignature', () => {
     const { createHmac } = require('crypto') as typeof import('crypto');
     const expected = 'sha256=' + createHmac('sha256', 'key').update('hello').digest('hex');
     expect(computeSignature('key', Buffer.from('hello'))).toBe(expected);
+  });
+});
+
+// ---------------------------------------------------------------------------
+// computeSignatureHex
+// ---------------------------------------------------------------------------
+
+describe('computeSignatureHex', () => {
+  it('returns a 64-character lowercase hex string with no prefix', () => {
+    const hex = computeSignatureHex('secret', Buffer.from('payload'));
+    expect(hex).toMatch(/^[0-9a-f]{64}$/);
+  });
+
+  it('is consistent with computeSignature (hex portion matches)', () => {
+    const body = Buffer.from('hello');
+    const hex = computeSignatureHex('key', body);
+    const full = computeSignature('key', body);
+    expect(full).toBe(`sha256=${hex}`);
+  });
+
+  it('is deterministic for the same inputs', () => {
+    const body = Buffer.from('data');
+    expect(computeSignatureHex('s', body)).toBe(computeSignatureHex('s', body));
   });
 });
 
