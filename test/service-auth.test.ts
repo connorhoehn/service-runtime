@@ -328,6 +328,21 @@ describe('key rotation — dual-acceptance window', () => {
   });
 });
 
+describe('signEnvelope — ttlSec is informational only', () => {
+  it('signer ttlSec does not constrain the token — verifier default 300s window applies', () => {
+    // Passing ttlSec: 1 to signEnvelope is informational; it has no effect on the
+    // token structure. The verifier's ttlSec (default 300s) controls expiry.
+    const header = signEnvelope('p', { secret: SECRET, serviceId: SERVICE, ttlSec: 1 });
+    const result = verifyEnvelope(header, {
+      secret: SECRET,
+      allowedServices: ALLOWED,
+      payload: 'p',
+      // no ttlSec override — verifier uses default 300s, NOT the signer's ttlSec: 1
+    });
+    expect(result).toEqual({ ok: true, serviceId: SERVICE });
+  });
+});
+
 describe('signEnvelope — input validation', () => {
   it('throws when secret is an empty string', () => {
     expect(() => signEnvelope('p', { secret: '', serviceId: SERVICE })).toThrow();
