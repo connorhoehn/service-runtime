@@ -79,7 +79,7 @@ import { signEnvelope, verifyEnvelope, SERVICE_AUTH_HEADER } from '@connorhoehn/
 const token = signEnvelope(payload, {
   secret: process.env.SERVICE_AUTH_SECRET!,
   serviceId: process.env.SERVICE_ID!,   // e.g. 'platform-api' — no dots allowed
-  ttlSec: 30,                            // optional, default 30s
+  ttlSec: 30,                            // informational only — signer does not enforce; verifier enforces (default 300s)
 });
 req.headers[SERVICE_AUTH_HEADER] = token;
 
