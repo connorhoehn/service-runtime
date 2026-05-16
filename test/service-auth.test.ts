@@ -461,6 +461,14 @@ describe('canonicalisation edge cases', () => {
     expect(() => __internal.canonicalise({ r: /foo/i })).toThrow(/non-plain object.*RegExp/);
   });
 
+  it('non-plain object with inaccessible constructor name falls back to "unknown"', () => {
+    // Object.create(Object.create(null)) has a non-null, non-Object.prototype
+    // prototype with no constructor property in the chain — hits the ?? 'unknown' branch.
+    const nullProtoParent = Object.create(null);
+    const obj = Object.create(nullProtoParent) as object;
+    expect(() => __internal.canonicalise(obj)).toThrow(/non-plain object.*unknown/);
+  });
+
   it('plain object {} passes without throwing', () => {
     expect(() => __internal.canonicalise({ a: 1 })).not.toThrow();
   });

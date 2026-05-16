@@ -130,11 +130,7 @@ function base64urlDecode(s: string): Buffer | null {
   if (!/^[A-Za-z0-9_-]+$/.test(s)) return null;
   const padLen = (4 - (s.length % 4)) % 4;
   const padded = s.replace(/-/g, '+').replace(/_/g, '/') + '='.repeat(padLen);
-  try {
-    return Buffer.from(padded, 'base64');
-  } catch {
-    return null;
-  }
+  return Buffer.from(padded, 'base64');
 }
 
 function macOver(secret: string, serviceId: string, tsSec: number, payloadString: string): Buffer {
