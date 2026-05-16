@@ -1,7 +1,7 @@
 # ROADMAP — @connorhoehn/service-runtime
 
 > Last updated: 2026-05-16
-> Current version: 0.1.5
+> Current version: 0.1.6
 
 This library provides cross-cutting runtime primitives (service auth,
 observability, webhook verification) shared across the platform. The
@@ -37,6 +37,8 @@ hand-rolled copies; agent context established.
 - [x] Export `computeSignatureHex` — raw hex digest without `sha256=` prefix (v0.1.3)
 - [x] Test hardening — constants pinned, boundary conditions, MAC wire-format
       known-vector, rotation edge cases (v0.1.3–0.1.5)
+- [x] Test hardening wave 2 — base64urlDecode codec, LOG_LEVEL env var, parallel
+      health checks, empty-body webhook, jest worker OOM cap (v0.1.6)
 - [ ] Migrate `platform-api` off bespoke logger to `createLogger` (pending)
 - [ ] Migrate `pipeline-worker` off bespoke logger to `createLogger` (pending)
 
@@ -44,12 +46,14 @@ hand-rolled copies; agent context established.
 
 ## Phase R2 — websocket-gateway migration
 
-Goal: gateway drops its bespoke `structured-logger.js` and uses the shared
-`createLogger` factory. Largest single-consumer migration (3–5 call sites).
+Goal: gateway fully adopts all relevant modules. Observability-base is already
+live (createLogger + makeHealthHandler adopted in src/server.ts and
+src/utils/structured-logger.ts as of v0.1.1 pin). Remaining items:
 
-- [ ] Audit `websocket-gateway/src/utils/structured-logger.js` call sites
-- [ ] Migration handoff to websocket-gateway agent
-- [ ] Add `observability-base` integration test against Express-duck-type
+- [x] `observability-base` (`createLogger` + `makeHealthHandler`) — adopted ✅
+- [ ] Bump pin from v0.1.1 to v0.1.6 (handoff #49 sent)
+- [ ] `service-auth` — evaluate whether gateway-to-service calls need HMAC auth
+- [ ] Add `observability-base` integration test against real Express (hub#179)
 
 ---
 

@@ -26,7 +26,7 @@ webhook-signature helper into a single small package.
 |---|---|---|---|
 | platform-api | ✅ in pipeline http-bridge + worker-router | pending migration | ✅ in pipeline webhook |
 | pipeline-worker | ✅ via worker-router import | pending | n/a |
-| websocket-gateway | pending | pending | likely (LVS callbacks) |
+| websocket-gateway | pending | ✅ createLogger + makeHealthHandler | n/a |
 | edge-gateway (M3) | will adopt | will adopt | possibly |
 | realtime-fanout (M3) | will adopt | will adopt | n/a |
 | live-video-streaming | possibly | possibly | possibly |
@@ -45,7 +45,7 @@ service) consumes them as a versioned dependency rather than forking.
 
 ```sh
 npm install
-npm test            # 60+ tests (3 modules, full coverage)
+npm test            # 73 tests (3 modules, full coverage)
 npm run build       # produces dist/
 ```
 
