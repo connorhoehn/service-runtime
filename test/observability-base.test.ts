@@ -237,6 +237,62 @@ describe('makeHealthHandler', () => {
     expect(() => makeHealthHandler({ service: 'svc', version: '   ', checks: [] })).toThrow(/version/i);
   });
 
+  it('throws when checks is missing', () => {
+    expect(() =>
+      makeHealthHandler({ service: 'svc', version: '1.0.0' } as unknown as Parameters<typeof makeHealthHandler>[0]),
+    ).toThrow(/checks must be an array/i);
+  });
+
+  it('throws when checks is not an array', () => {
+    expect(() =>
+      makeHealthHandler({
+        service: 'svc',
+        version: '1.0.0',
+        checks: 'not-an-array' as unknown as HealthCheck[],
+      }),
+    ).toThrow(/checks must be an array/i);
+  });
+
+  it('throws when a checks[] entry is missing a name', () => {
+    expect(() =>
+      makeHealthHandler({
+        service: 'svc',
+        version: '1.0.0',
+        checks: [{ check: async () => ({ ok: true }) } as unknown as HealthCheck],
+      }),
+    ).toThrow(/non-empty string name/i);
+  });
+
+  it('throws when a checks[] entry name is whitespace-only', () => {
+    expect(() =>
+      makeHealthHandler({
+        service: 'svc',
+        version: '1.0.0',
+        checks: [{ name: '   ', check: async () => ({ ok: true }) }],
+      }),
+    ).toThrow(/non-empty string name/i);
+  });
+
+  it('throws when a checks[] entry is missing the check function', () => {
+    expect(() =>
+      makeHealthHandler({
+        service: 'svc',
+        version: '1.0.0',
+        checks: [{ name: 'db' } as unknown as HealthCheck],
+      }),
+    ).toThrow(/check 'db' must have a check function/i);
+  });
+
+  it('throws when a checks[] entry is null', () => {
+    expect(() =>
+      makeHealthHandler({
+        service: 'svc',
+        version: '1.0.0',
+        checks: [null as unknown as HealthCheck],
+      }),
+    ).toThrow(/every checks\[\] entry must be an object/i);
+  });
+
   it('all checks pass → 200 healthy', async () => {
     const handler = makeHealthHandler({
       service: 'test-svc',

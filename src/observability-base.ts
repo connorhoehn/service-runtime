@@ -211,6 +211,20 @@ export function makeHealthHandler(
   if (!opts.version || !opts.version.trim()) {
     throw new Error('makeHealthHandler: version must be a non-empty string');
   }
+  if (!Array.isArray(opts.checks)) {
+    throw new Error('makeHealthHandler: checks must be an array of {name, check}');
+  }
+  for (const c of opts.checks) {
+    if (!c || typeof c !== 'object') {
+      throw new Error('makeHealthHandler: every checks[] entry must be an object with {name, check}');
+    }
+    if (typeof c.name !== 'string' || !c.name.trim()) {
+      throw new Error('makeHealthHandler: every checks[] entry must have a non-empty string name');
+    }
+    if (typeof c.check !== 'function') {
+      throw new Error(`makeHealthHandler: check '${c.name}' must have a check function`);
+    }
+  }
   const timeoutMs = opts.timeoutMs ?? DEFAULT_TIMEOUT_MS;
 
   return async function healthHandler(_req: MinimalRequest, res: MinimalResponse): Promise<void> {
