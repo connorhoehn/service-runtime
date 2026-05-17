@@ -304,15 +304,14 @@ describe('key rotation — dual-acceptance window', () => {
     expect(verifyEnvelope(headerNew, verifierOpts)).toEqual({ ok: true, serviceId: SERVICE });
   });
 
-  it('empty secret array → bad-signature (rotation loop never executes)', () => {
+  it('empty secret array throws (rotation misconfiguration is caught, not silently bad-signature)', () => {
     const payload = 'p';
     const header = signEnvelope(payload, { secret: SECRET, serviceId: SERVICE });
-    const result = verifyEnvelope(header, {
+    expect(() => verifyEnvelope(header, {
       secret: [],
       allowedServices: ALLOWED,
       payload,
-    });
-    expect(result).toEqual({ ok: false, reason: 'bad-signature' });
+    })).toThrow(/secret.*non-empty array/);
   });
 
   it('once oldSecret is dropped, headers signed with it stop verifying', () => {
@@ -368,6 +367,63 @@ describe('signEnvelope — input validation', () => {
 
   it('does not throw for a hyphenated serviceId (hyphens are valid)', () => {
     expect(() => signEnvelope('p', { secret: SECRET, serviceId: 'foo-bar' })).not.toThrow();
+  });
+});
+
+describe('verifyEnvelope — secret input validation', () => {
+  const goodHeader = signEnvelope('p', { secret: SECRET, serviceId: SERVICE });
+  const baseOpts = { allowedServices: ALLOWED, payload: 'p' };
+
+  it('throws when secret is undefined', () => {
+    expect(() => verifyEnvelope(goodHeader, {
+      ...baseOpts,
+    } as unknown as Parameters<typeof verifyEnvelope>[1])).toThrow(/secret/);
+  });
+
+  it('throws when secret is null', () => {
+    expect(() => verifyEnvelope(goodHeader, {
+      ...baseOpts,
+      secret: null as unknown as string,
+    })).toThrow(/secret/);
+  });
+
+  it('throws when secret is an empty string', () => {
+    expect(() => verifyEnvelope(goodHeader, { ...baseOpts, secret: '' }))
+      .toThrow(/secret.*non-empty/);
+  });
+
+  it('throws when secret is whitespace-only', () => {
+    expect(() => verifyEnvelope(goodHeader, { ...baseOpts, secret: '   ' }))
+      .toThrow(/secret.*non-empty/);
+  });
+
+  it('throws when secret is a number (wrong type)', () => {
+    expect(() => verifyEnvelope(goodHeader, {
+      ...baseOpts,
+      secret: 42 as unknown as string,
+    })).toThrow(/secret/);
+  });
+
+  it('throws when secret array contains an empty string', () => {
+    expect(() => verifyEnvelope(goodHeader, { ...baseOpts, secret: [SECRET, ''] }))
+      .toThrow(/secret.*non-empty array/);
+  });
+
+  it('throws when secret array contains a whitespace-only entry', () => {
+    expect(() => verifyEnvelope(goodHeader, { ...baseOpts, secret: [SECRET, '   '] }))
+      .toThrow(/secret.*non-empty array/);
+  });
+
+  it('throws when secret array contains a non-string entry', () => {
+    expect(() => verifyEnvelope(goodHeader, {
+      ...baseOpts,
+      secret: [SECRET, 42 as unknown as string],
+    })).toThrow(/secret.*non-empty array/);
+  });
+
+  it('opts is required (undefined opts throws a clear error)', () => {
+    expect(() => verifyEnvelope(goodHeader, undefined as unknown as Parameters<typeof verifyEnvelope>[1]))
+      .toThrow(/opts is required/);
   });
 });
 

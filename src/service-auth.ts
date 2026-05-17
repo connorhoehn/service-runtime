@@ -174,7 +174,22 @@ export function verifyEnvelope(
   headerValue: string,
   opts: VerifyOptions,
 ): VerifyResult {
-  if (!opts || !Array.isArray(opts.allowedServices) || opts.allowedServices.length === 0) {
+  if (!opts) {
+    throw new Error('verifyEnvelope: opts is required');
+  }
+  if (Array.isArray(opts.secret)) {
+    if (opts.secret.length === 0) {
+      throw new Error('verifyEnvelope: secret must be a non-empty array of non-empty strings');
+    }
+    for (const sec of opts.secret) {
+      if (typeof sec !== 'string' || !sec.trim()) {
+        throw new Error('verifyEnvelope: secret must be a non-empty array of non-empty strings');
+      }
+    }
+  } else if (typeof opts.secret !== 'string' || !opts.secret.trim()) {
+    throw new Error('verifyEnvelope: secret must be a non-empty, non-whitespace string');
+  }
+  if (!Array.isArray(opts.allowedServices) || opts.allowedServices.length === 0) {
     throw new Error('verifyEnvelope: allowedServices must be a non-empty array of service ids');
   }
   for (const svc of opts.allowedServices) {
