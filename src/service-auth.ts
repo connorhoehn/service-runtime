@@ -174,6 +174,14 @@ export function verifyEnvelope(
   headerValue: string,
   opts: VerifyOptions,
 ): VerifyResult {
+  if (!opts || !Array.isArray(opts.allowedServices) || opts.allowedServices.length === 0) {
+    throw new Error('verifyEnvelope: allowedServices must be a non-empty array of service ids');
+  }
+  for (const svc of opts.allowedServices) {
+    if (typeof svc !== 'string' || !svc.trim()) {
+      throw new Error('verifyEnvelope: allowedServices entries must be non-empty strings');
+    }
+  }
   if (typeof headerValue !== 'string' || headerValue.length === 0) {
     return { ok: false, reason: 'malformed' };
   }

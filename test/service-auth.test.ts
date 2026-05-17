@@ -241,17 +241,6 @@ describe('verifyEnvelope — failure modes', () => {
     expect(result).toEqual({ ok: false, reason: 'unknown-service' });
   });
 
-  it('allowedServices: [] → unknown-service for every token', () => {
-    const payload = 'p';
-    const header = signEnvelope(payload, { secret: SECRET, serviceId: SERVICE });
-    const result = verifyEnvelope(header, {
-      secret: SECRET,
-      allowedServices: [],
-      payload,
-    });
-    expect(result).toEqual({ ok: false, reason: 'unknown-service' });
-  });
-
   it('tampered payload → bad-signature', () => {
     const original = { amount: 100, to: 'alice' };
     const header = signEnvelope(original, { secret: SECRET, serviceId: SERVICE });
@@ -379,6 +368,49 @@ describe('signEnvelope — input validation', () => {
 
   it('does not throw for a hyphenated serviceId (hyphens are valid)', () => {
     expect(() => signEnvelope('p', { secret: SECRET, serviceId: 'foo-bar' })).not.toThrow();
+  });
+});
+
+describe('verifyEnvelope — allowedServices input validation', () => {
+  const goodHeader = signEnvelope('p', { secret: SECRET, serviceId: SERVICE });
+
+  it('throws when allowedServices is undefined', () => {
+    expect(() => verifyEnvelope(goodHeader, {
+      secret: SECRET,
+      payload: 'p',
+    } as unknown as Parameters<typeof verifyEnvelope>[1])).toThrow(/allowedServices/);
+  });
+
+  it('throws when allowedServices is an empty array', () => {
+    expect(() => verifyEnvelope(goodHeader, {
+      secret: SECRET,
+      allowedServices: [],
+      payload: 'p',
+    })).toThrow(/allowedServices/);
+  });
+
+  it('throws when allowedServices is a string (not an array)', () => {
+    expect(() => verifyEnvelope(goodHeader, {
+      secret: SECRET,
+      allowedServices: SERVICE as unknown as string[],
+      payload: 'p',
+    })).toThrow(/allowedServices/);
+  });
+
+  it('throws when allowedServices contains a non-string entry', () => {
+    expect(() => verifyEnvelope(goodHeader, {
+      secret: SECRET,
+      allowedServices: [SERVICE, 42 as unknown as string],
+      payload: 'p',
+    })).toThrow(/allowedServices/);
+  });
+
+  it('throws when allowedServices contains a whitespace-only string', () => {
+    expect(() => verifyEnvelope(goodHeader, {
+      secret: SECRET,
+      allowedServices: [SERVICE, '   '],
+      payload: 'p',
+    })).toThrow(/allowedServices/);
   });
 });
 

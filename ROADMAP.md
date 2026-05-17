@@ -1,7 +1,7 @@
 # ROADMAP — @connorhoehn/service-runtime
 
-> Last updated: 2026-05-16
-> Current version: 0.1.18
+> Last updated: 2026-05-17
+> Current version: 0.1.19
 
 This library provides cross-cutting runtime primitives (service auth,
 observability, webhook verification) shared across the platform. The
@@ -58,6 +58,11 @@ hand-rolled copies; agent context established.
 - [x] Input validation hardening wave 4 — `makeHealthHandler` throws on empty or
       whitespace-only `version`; prevents `"version":""` in health responses when
       `npm_package_version` env var is set but empty (hub#522, v0.1.18)
+- [x] Input validation hardening wave 5 — `verifyEnvelope` throws when
+      `opts.allowedServices` is missing, empty, not an array, or contains a
+      non-string/whitespace entry; replaces a low-level `TypeError` (undefined
+      case) and a silent stream of `unknown-service` (empty-array case) with a
+      single clear thrown Error at the call site (hub#790, v0.1.19)
 - [ ] Migrate `platform-api` off bespoke logger to `createLogger` (pending)
 - [ ] Migrate `pipeline-worker` off bespoke logger to `createLogger` (pending)
 
