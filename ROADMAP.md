@@ -1,7 +1,7 @@
 # ROADMAP — @connorhoehn/service-runtime
 
 > Last updated: 2026-05-17
-> Current version: 0.1.22
+> Current version: 0.1.23
 
 This library provides cross-cutting runtime primitives (service auth,
 observability, webhook verification) shared across the platform. The
@@ -79,6 +79,12 @@ hand-rolled copies; agent context established.
       `parseInt(process.env.VERIFY_TTL_SEC ?? '300')` on a malformed env var
       yields `NaN`, the staleness comparison `tsSec < nowSec - NaN` is always
       false, and replay protection is silently disabled (hub#855, v0.1.22)
+- [x] Input validation hardening wave 9 — `makeHealthHandler` throws when
+      `opts.timeoutMs` or any per-check `HealthCheck.timeoutMs` is explicitly
+      passed but is `NaN`, `±Infinity`, negative, or a non-number. Without the
+      guard, `setTimeout(fn, NaN)` coerces to ~1ms and every check returns
+      `error: "timed out after NaNms"` (i.e. /health silently 503s under any
+      bad env-var-derived timeout) (hub#857, v0.1.23)
 - [ ] Migrate `platform-api` off bespoke logger to `createLogger` (pending)
 - [ ] Migrate `pipeline-worker` off bespoke logger to `createLogger` (pending)
 

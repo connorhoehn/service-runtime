@@ -561,6 +561,81 @@ describe('makeHealthHandler', () => {
     expect(report.ok).toBe(false);
     expect(report.error).toMatch(/sync failure/);
   });
+
+  describe('timeoutMs input validation (global)', () => {
+    const baseOpts = { service: 'svc', version: '1.0.0', checks: [] as HealthCheck[] };
+
+    it('throws when timeoutMs is NaN (setTimeout-coerce silent-bypass guard)', () => {
+      expect(() => makeHealthHandler({ ...baseOpts, timeoutMs: NaN }))
+        .toThrow(/timeoutMs.*finite/);
+    });
+
+    it('throws when timeoutMs is negative', () => {
+      expect(() => makeHealthHandler({ ...baseOpts, timeoutMs: -1 }))
+        .toThrow(/timeoutMs.*non-negative/);
+    });
+
+    it('throws when timeoutMs is Infinity', () => {
+      expect(() => makeHealthHandler({ ...baseOpts, timeoutMs: Infinity }))
+        .toThrow(/timeoutMs.*finite/);
+    });
+
+    it('throws when timeoutMs is -Infinity', () => {
+      expect(() => makeHealthHandler({ ...baseOpts, timeoutMs: -Infinity }))
+        .toThrow(/timeoutMs/);
+    });
+
+    it('throws when timeoutMs is a string (wrong type)', () => {
+      expect(() => makeHealthHandler({
+        ...baseOpts,
+        timeoutMs: '5000' as unknown as number,
+      })).toThrow(/timeoutMs/);
+    });
+
+    it('accepts timeoutMs=0 (boundary — guard allows zero, every check times out instantly with a clear "0ms" message)', () => {
+      expect(() => makeHealthHandler({ ...baseOpts, timeoutMs: 0 })).not.toThrow();
+    });
+
+    it('omitting timeoutMs keeps default 5000 behaviour (non-breaking)', () => {
+      expect(() => makeHealthHandler(baseOpts)).not.toThrow();
+    });
+  });
+
+  describe('timeoutMs input validation (per-check override)', () => {
+    const baseOpts = { service: 'svc', version: '1.0.0' };
+    const check = (timeoutMs: unknown): HealthCheck => ({
+      name: 'db',
+      check: async () => ({ ok: true }),
+      timeoutMs: timeoutMs as number,
+    });
+
+    it('throws when per-check timeoutMs is NaN', () => {
+      expect(() => makeHealthHandler({ ...baseOpts, checks: [check(NaN)] }))
+        .toThrow(/check 'db' timeoutMs.*finite/);
+    });
+
+    it('throws when per-check timeoutMs is negative', () => {
+      expect(() => makeHealthHandler({ ...baseOpts, checks: [check(-1)] }))
+        .toThrow(/check 'db' timeoutMs.*non-negative/);
+    });
+
+    it('throws when per-check timeoutMs is Infinity', () => {
+      expect(() => makeHealthHandler({ ...baseOpts, checks: [check(Infinity)] }))
+        .toThrow(/check 'db' timeoutMs.*finite/);
+    });
+
+    it('throws when per-check timeoutMs is a string', () => {
+      expect(() => makeHealthHandler({ ...baseOpts, checks: [check('200')] }))
+        .toThrow(/check 'db' timeoutMs/);
+    });
+
+    it('omitting per-check timeoutMs keeps global default (non-breaking)', () => {
+      expect(() => makeHealthHandler({
+        ...baseOpts,
+        checks: [{ name: 'db', check: async () => ({ ok: true }) }],
+      })).not.toThrow();
+    });
+  });
 });
 
 // ---------------------------------------------------------------------

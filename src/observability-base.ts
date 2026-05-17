@@ -214,6 +214,9 @@ export function makeHealthHandler(
   if (!Array.isArray(opts.checks)) {
     throw new Error('makeHealthHandler: checks must be an array of {name, check}');
   }
+  if (opts.timeoutMs !== undefined && (typeof opts.timeoutMs !== 'number' || !Number.isFinite(opts.timeoutMs) || opts.timeoutMs < 0)) {
+    throw new Error('makeHealthHandler: timeoutMs must be a finite non-negative number');
+  }
   for (const c of opts.checks) {
     if (!c || typeof c !== 'object') {
       throw new Error('makeHealthHandler: every checks[] entry must be an object with {name, check}');
@@ -223,6 +226,9 @@ export function makeHealthHandler(
     }
     if (typeof c.check !== 'function') {
       throw new Error(`makeHealthHandler: check '${c.name}' must have a check function`);
+    }
+    if (c.timeoutMs !== undefined && (typeof c.timeoutMs !== 'number' || !Number.isFinite(c.timeoutMs) || c.timeoutMs < 0)) {
+      throw new Error(`makeHealthHandler: check '${c.name}' timeoutMs must be a finite non-negative number`);
     }
   }
   const timeoutMs = opts.timeoutMs ?? DEFAULT_TIMEOUT_MS;
