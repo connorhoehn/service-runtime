@@ -36,6 +36,9 @@ export function generateWebhookSecret(): string {
  * for logging, forwarding, or building a custom header format.
  */
 export function computeSignatureHex(secret: string, rawBody: Buffer): string {
+  if (!secret || !secret.trim()) {
+    throw new Error('computeSignatureHex: secret must be a non-empty, non-whitespace string');
+  }
   return createHmac('sha256', secret).update(rawBody).digest('hex');
 }
 
@@ -53,13 +56,19 @@ export function computeSignature(secret: string, rawBody: Buffer): string {
  * Constant-time comparison of an incoming `X-Pipeline-Signature-256` header
  * against the digest derived from `(secret, rawBody)`. Returns `false` for
  * any of: missing header, malformed header (no `sha256=` prefix), wrong
- * length, or digest mismatch — never throws.
+ * length, or digest mismatch. Throws only on programmer-supplied bad
+ * `secret` (empty or whitespace-only) so the misconfiguration surfaces at
+ * the call site instead of silently accepting an attacker-forged HMAC
+ * computed against the same empty key.
  */
 export function verifySignature(
   secret: string,
   rawBody: Buffer,
   headerValue: string | undefined,
 ): boolean {
+  if (!secret || !secret.trim()) {
+    throw new Error('verifySignature: secret must be a non-empty, non-whitespace string');
+  }
   if (!headerValue || typeof headerValue !== 'string') return false;
   if (!headerValue.startsWith('sha256=')) return false;
 

@@ -1,7 +1,7 @@
 # ROADMAP — @connorhoehn/service-runtime
 
 > Last updated: 2026-05-17
-> Current version: 0.1.19
+> Current version: 0.1.20
 
 This library provides cross-cutting runtime primitives (service auth,
 observability, webhook verification) shared across the platform. The
@@ -63,6 +63,11 @@ hand-rolled copies; agent context established.
       non-string/whitespace entry; replaces a low-level `TypeError` (undefined
       case) and a silent stream of `unknown-service` (empty-array case) with a
       single clear thrown Error at the call site (hub#790, v0.1.19)
+- [x] Input validation hardening wave 6 — `computeSignatureHex` and
+      `verifySignature` (webhook-signature) throw on empty/whitespace `secret`;
+      consistent with `signEnvelope` whitespace guard. Prevents the silent
+      failure where `WEBHOOK_SECRET=""` lets an attacker forge a valid HMAC
+      against the deterministic empty-key digest (hub#818, v0.1.20)
 - [ ] Migrate `platform-api` off bespoke logger to `createLogger` (pending)
 - [ ] Migrate `pipeline-worker` off bespoke logger to `createLogger` (pending)
 

@@ -40,6 +40,12 @@ describe('computeSignature', () => {
     expect(sig).toMatch(/^sha256=[0-9a-f]{64}$/);
   });
 
+  it('throws on empty-string secret (propagates from computeSignatureHex)', () => {
+    expect(() => computeSignature('', Buffer.from('x'))).toThrow(
+      /secret must be a non-empty, non-whitespace string/,
+    );
+  });
+
   it('is deterministic for the same secret + body', () => {
     const body = Buffer.from('hello');
     const a = computeSignature('s3cr3t', body);
@@ -87,6 +93,18 @@ describe('computeSignatureHex', () => {
   it('is deterministic for the same inputs', () => {
     const body = Buffer.from('data');
     expect(computeSignatureHex('s', body)).toBe(computeSignatureHex('s', body));
+  });
+
+  it('throws on empty-string secret', () => {
+    expect(() => computeSignatureHex('', Buffer.from('x'))).toThrow(
+      /computeSignatureHex: secret must be a non-empty, non-whitespace string/,
+    );
+  });
+
+  it('throws on whitespace-only secret', () => {
+    expect(() => computeSignatureHex('   ', Buffer.from('x'))).toThrow(
+      /computeSignatureHex: secret must be a non-empty, non-whitespace string/,
+    );
   });
 });
 
@@ -162,5 +180,17 @@ describe('verifySignature', () => {
   it('SIGNATURE_HEADER constant is lowercase (Express header convention)', () => {
     expect(SIGNATURE_HEADER).toBe(SIGNATURE_HEADER.toLowerCase());
     expect(SIGNATURE_HEADER).toBe('x-pipeline-signature-256');
+  });
+
+  it('throws on empty-string secret BEFORE evaluating headerValue', () => {
+    expect(() => verifySignature('', body, validHeader())).toThrow(
+      /verifySignature: secret must be a non-empty, non-whitespace string/,
+    );
+  });
+
+  it('throws on whitespace-only secret', () => {
+    expect(() => verifySignature('   ', body, validHeader())).toThrow(
+      /verifySignature: secret must be a non-empty, non-whitespace string/,
+    );
   });
 });
