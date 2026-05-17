@@ -49,8 +49,20 @@ export interface CreateLoggerOptions {
  * pure JSON.
  */
 export function createLogger(opts: CreateLoggerOptions): Logger {
+  if (!opts || typeof opts !== 'object') {
+    throw new Error('createLogger: opts is required');
+  }
   if (!opts.service || !opts.service.trim()) {
     throw new Error('createLogger: service name must be a non-empty string');
+  }
+  if (opts.level !== undefined && (typeof opts.level !== 'string' || !opts.level.trim())) {
+    throw new Error('createLogger: level must be a non-empty string when provided');
+  }
+  if (
+    opts.context !== undefined &&
+    (opts.context === null || typeof opts.context !== 'object' || Array.isArray(opts.context))
+  ) {
+    throw new Error('createLogger: context must be a plain object when provided');
   }
   const level = opts.level ?? process.env.LOG_LEVEL ?? 'info';
   const isDev = process.env.NODE_ENV === 'development';

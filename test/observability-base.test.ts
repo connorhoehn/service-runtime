@@ -4,6 +4,7 @@ import type { AddressInfo } from 'net';
 import pino from 'pino';
 import {
   createLogger,
+  CreateLoggerOptions,
   makeHealthHandler,
   HealthCheck,
   HealthCheckResult,
@@ -105,6 +106,70 @@ describe('createLogger', () => {
 
   it('throws when service is whitespace-only', () => {
     expect(() => createLogger({ service: '   ' })).toThrow(/service/i);
+  });
+});
+
+describe('createLogger — opts input validation', () => {
+  it('throws when opts is undefined', () => {
+    expect(() => createLogger(undefined as unknown as CreateLoggerOptions)).toThrow(
+      /createLogger: opts is required/,
+    );
+  });
+
+  it('throws when opts is null', () => {
+    expect(() => createLogger(null as unknown as CreateLoggerOptions)).toThrow(
+      /createLogger: opts is required/,
+    );
+  });
+
+  it('throws when opts is a primitive (string)', () => {
+    expect(() => createLogger('svc' as unknown as CreateLoggerOptions)).toThrow(
+      /createLogger: opts is required/,
+    );
+  });
+
+  it('throws when level is the empty string', () => {
+    expect(() => createLogger({ service: 'svc', level: '' })).toThrow(
+      /createLogger: level must be a non-empty string when provided/,
+    );
+  });
+
+  it('throws when level is whitespace-only', () => {
+    expect(() => createLogger({ service: 'svc', level: '  ' })).toThrow(
+      /createLogger: level must be a non-empty string when provided/,
+    );
+  });
+
+  it('throws when level is a non-string type', () => {
+    expect(() => createLogger({ service: 'svc', level: 42 as unknown as string })).toThrow(
+      /createLogger: level must be a non-empty string when provided/,
+    );
+  });
+
+  it('throws when context is null', () => {
+    expect(() =>
+      createLogger({ service: 'svc', context: null as unknown as Record<string, unknown> }),
+    ).toThrow(/createLogger: context must be a plain object when provided/);
+  });
+
+  it('throws when context is a string', () => {
+    expect(() =>
+      createLogger({ service: 'svc', context: 'oops' as unknown as Record<string, unknown> }),
+    ).toThrow(/createLogger: context must be a plain object when provided/);
+  });
+
+  it('throws when context is an array', () => {
+    expect(() =>
+      createLogger({
+        service: 'svc',
+        context: ['a', 'b'] as unknown as Record<string, unknown>,
+      }),
+    ).toThrow(/createLogger: context must be a plain object when provided/);
+  });
+
+  it('accepts undefined level and context (defaults preserved)', () => {
+    const log = createLogger({ service: 'baseline' });
+    expect(log.level).toBe('info');
   });
 });
 
