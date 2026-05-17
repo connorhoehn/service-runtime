@@ -106,6 +106,33 @@ describe('computeSignatureHex', () => {
       /computeSignatureHex: secret must be a non-empty, non-whitespace string/,
     );
   });
+
+  it.each([
+    ['undefined', undefined],
+    ['null', null],
+    ['string', 'not-a-buffer'],
+    ['plain object', {}],
+    ['number', 42],
+    ['Uint8Array (not a Buffer)', new Uint8Array([1, 2, 3])],
+  ])('throws when rawBody is %s', (_label, badBody) => {
+    expect(() => computeSignatureHex('secret', badBody as unknown as Buffer)).toThrow(
+      /computeSignatureHex: rawBody must be a Buffer/,
+    );
+  });
+
+  it('secret guard runs before rawBody guard (empty secret surfaces first)', () => {
+    expect(() => computeSignatureHex('', 'not-a-buffer' as unknown as Buffer)).toThrow(
+      /computeSignatureHex: secret must be a non-empty, non-whitespace string/,
+    );
+  });
+});
+
+describe('computeSignature', () => {
+  it('inherits the rawBody-Buffer guard from computeSignatureHex', () => {
+    expect(() => computeSignature('secret', 'not-a-buffer' as unknown as Buffer)).toThrow(
+      /computeSignatureHex: rawBody must be a Buffer/,
+    );
+  });
 });
 
 // ---------------------------------------------------------------------------
@@ -192,5 +219,30 @@ describe('verifySignature', () => {
     expect(() => verifySignature('   ', body, validHeader())).toThrow(
       /verifySignature: secret must be a non-empty, non-whitespace string/,
     );
+  });
+
+  it.each([
+    ['undefined', undefined],
+    ['null', null],
+    ['string', 'not-a-buffer'],
+    ['plain object', {}],
+    ['number', 42],
+    ['Uint8Array (not a Buffer)', new Uint8Array([1, 2, 3])],
+  ])('throws when rawBody is %s', (_label, badBody) => {
+    expect(() =>
+      verifySignature(secret, badBody as unknown as Buffer, validHeader()),
+    ).toThrow(/verifySignature: rawBody must be a Buffer/);
+  });
+
+  it('secret guard runs before rawBody guard (empty secret surfaces first)', () => {
+    expect(() =>
+      verifySignature('', 'not-a-buffer' as unknown as Buffer, validHeader()),
+    ).toThrow(/verifySignature: secret must be a non-empty, non-whitespace string/);
+  });
+
+  it('rawBody guard runs before headerValue check (non-Buffer surfaces over missing header)', () => {
+    expect(() =>
+      verifySignature(secret, 'not-a-buffer' as unknown as Buffer, undefined),
+    ).toThrow(/verifySignature: rawBody must be a Buffer/);
   });
 });
