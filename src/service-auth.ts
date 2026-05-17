@@ -182,6 +182,12 @@ export function verifyEnvelope(
       throw new Error('verifyEnvelope: allowedServices entries must be non-empty strings');
     }
   }
+  if (opts.ttlSec !== undefined && (typeof opts.ttlSec !== 'number' || !Number.isFinite(opts.ttlSec) || opts.ttlSec < 0)) {
+    throw new Error('verifyEnvelope: ttlSec must be a finite non-negative number');
+  }
+  if (opts.toleranceSec !== undefined && (typeof opts.toleranceSec !== 'number' || !Number.isFinite(opts.toleranceSec) || opts.toleranceSec < 0)) {
+    throw new Error('verifyEnvelope: toleranceSec must be a finite non-negative number');
+  }
   if (typeof headerValue !== 'string' || headerValue.length === 0) {
     return { ok: false, reason: 'malformed' };
   }

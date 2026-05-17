@@ -1,7 +1,7 @@
 # ROADMAP — @connorhoehn/service-runtime
 
 > Last updated: 2026-05-17
-> Current version: 0.1.20
+> Current version: 0.1.22
 
 This library provides cross-cutting runtime primitives (service auth,
 observability, webhook verification) shared across the platform. The
@@ -68,6 +68,17 @@ hand-rolled copies; agent context established.
       consistent with `signEnvelope` whitespace guard. Prevents the silent
       failure where `WEBHOOK_SECRET=""` lets an attacker forge a valid HMAC
       against the deterministic empty-key digest (hub#818, v0.1.20)
+- [x] Input validation hardening wave 7 — `makeHealthHandler` validates the
+      `checks` array shape: rejects non-arrays, non-object entries, entries
+      with empty/whitespace `name`, and entries with a non-function `check`.
+      Surfaces handler-wiring bugs at boot instead of `/health` returning 500
+      under load (v0.1.21)
+- [x] Input validation hardening wave 8 — `verifyEnvelope` throws when
+      `opts.ttlSec` or `opts.toleranceSec` is explicitly passed but is
+      `NaN`, `±Infinity`, negative, or a non-number. Without the guard,
+      `parseInt(process.env.VERIFY_TTL_SEC ?? '300')` on a malformed env var
+      yields `NaN`, the staleness comparison `tsSec < nowSec - NaN` is always
+      false, and replay protection is silently disabled (hub#855, v0.1.22)
 - [ ] Migrate `platform-api` off bespoke logger to `createLogger` (pending)
 - [ ] Migrate `pipeline-worker` off bespoke logger to `createLogger` (pending)
 

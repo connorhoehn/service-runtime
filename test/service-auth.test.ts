@@ -414,6 +414,69 @@ describe('verifyEnvelope — allowedServices input validation', () => {
   });
 });
 
+describe('verifyEnvelope — ttlSec / toleranceSec input validation', () => {
+  const goodHeader = signEnvelope('p', { secret: SECRET, serviceId: SERVICE });
+  const baseOpts = { secret: SECRET, allowedServices: ALLOWED, payload: 'p' };
+
+  it('throws when ttlSec is NaN (silent-replay-bypass guard)', () => {
+    expect(() => verifyEnvelope(goodHeader, { ...baseOpts, ttlSec: NaN }))
+      .toThrow(/ttlSec.*finite/);
+  });
+
+  it('throws when ttlSec is negative', () => {
+    expect(() => verifyEnvelope(goodHeader, { ...baseOpts, ttlSec: -1 }))
+      .toThrow(/ttlSec.*non-negative/);
+  });
+
+  it('throws when ttlSec is Infinity', () => {
+    expect(() => verifyEnvelope(goodHeader, { ...baseOpts, ttlSec: Infinity }))
+      .toThrow(/ttlSec.*finite/);
+  });
+
+  it('throws when ttlSec is -Infinity', () => {
+    expect(() => verifyEnvelope(goodHeader, { ...baseOpts, ttlSec: -Infinity }))
+      .toThrow(/ttlSec/);
+  });
+
+  it('throws when ttlSec is a string (wrong type)', () => {
+    expect(() => verifyEnvelope(goodHeader, {
+      ...baseOpts,
+      ttlSec: '300' as unknown as number,
+    })).toThrow(/ttlSec/);
+  });
+
+  it('accepts ttlSec=0 (boundary — guard allows zero, staleness fires for any past-second timestamp)', () => {
+    expect(() => verifyEnvelope(goodHeader, { ...baseOpts, ttlSec: 0 })).not.toThrow();
+  });
+
+  it('throws when toleranceSec is NaN', () => {
+    expect(() => verifyEnvelope(goodHeader, { ...baseOpts, toleranceSec: NaN }))
+      .toThrow(/toleranceSec.*finite/);
+  });
+
+  it('throws when toleranceSec is negative', () => {
+    expect(() => verifyEnvelope(goodHeader, { ...baseOpts, toleranceSec: -5 }))
+      .toThrow(/toleranceSec.*non-negative/);
+  });
+
+  it('throws when toleranceSec is Infinity', () => {
+    expect(() => verifyEnvelope(goodHeader, { ...baseOpts, toleranceSec: Infinity }))
+      .toThrow(/toleranceSec.*finite/);
+  });
+
+  it('throws when toleranceSec is a string', () => {
+    expect(() => verifyEnvelope(goodHeader, {
+      ...baseOpts,
+      toleranceSec: '30' as unknown as number,
+    })).toThrow(/toleranceSec/);
+  });
+
+  it('omitting ttlSec / toleranceSec keeps default behaviour (non-breaking)', () => {
+    const result = verifyEnvelope(goodHeader, baseOpts);
+    expect(result).toEqual({ ok: true, serviceId: SERVICE });
+  });
+});
+
 describe('__internal.base64urlDecode — codec contract', () => {
   it('round-trips a Buffer through base64url encode then decode', () => {
     const original = Buffer.from([0x01, 0x02, 0x03, 0xfe, 0xff]);
