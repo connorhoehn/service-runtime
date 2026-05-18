@@ -370,6 +370,43 @@ describe('signEnvelope — input validation', () => {
   });
 });
 
+describe('signEnvelope — ttlSec input validation', () => {
+  it('throws when ttlSec is NaN', () => {
+    expect(() => signEnvelope('p', { secret: SECRET, serviceId: SERVICE, ttlSec: NaN }))
+      .toThrow(/ttlSec.*finite/);
+  });
+
+  it('throws when ttlSec is negative', () => {
+    expect(() => signEnvelope('p', { secret: SECRET, serviceId: SERVICE, ttlSec: -1 }))
+      .toThrow(/ttlSec.*non-negative/);
+  });
+
+  it('throws when ttlSec is Infinity', () => {
+    expect(() => signEnvelope('p', { secret: SECRET, serviceId: SERVICE, ttlSec: Infinity }))
+      .toThrow(/ttlSec.*finite/);
+  });
+
+  it('throws when ttlSec is -Infinity', () => {
+    expect(() => signEnvelope('p', { secret: SECRET, serviceId: SERVICE, ttlSec: -Infinity }))
+      .toThrow(/ttlSec/);
+  });
+
+  it('throws when ttlSec is a string (wrong type)', () => {
+    expect(() => signEnvelope('p', {
+      secret: SECRET, serviceId: SERVICE,
+      ttlSec: '300' as unknown as number,
+    })).toThrow(/ttlSec/);
+  });
+
+  it('accepts ttlSec=0 (boundary — zero is allowed, mirrors verifier behavior)', () => {
+    expect(() => signEnvelope('p', { secret: SECRET, serviceId: SERVICE, ttlSec: 0 })).not.toThrow();
+  });
+
+  it('accepts ttlSec omitted (the common case)', () => {
+    expect(() => signEnvelope('p', { secret: SECRET, serviceId: SERVICE })).not.toThrow();
+  });
+});
+
 describe('verifyEnvelope — secret input validation', () => {
   const goodHeader = signEnvelope('p', { secret: SECRET, serviceId: SERVICE });
   const baseOpts = { allowedServices: ALLOWED, payload: 'p' };

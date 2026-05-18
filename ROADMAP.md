@@ -85,6 +85,11 @@ hand-rolled copies; agent context established.
       guard, `setTimeout(fn, NaN)` coerces to ~1ms and every check returns
       `error: "timed out after NaNms"` (i.e. /health silently 503s under any
       bad env-var-derived timeout) (hub#857, v0.1.23)
+- [x] Input validation hardening — `signEnvelope` throws when `opts.ttlSec`
+      is explicitly passed but is `NaN`, `±Infinity`, negative, or a
+      non-number. Closes the signer/verifier consistency gap: `verifyEnvelope`
+      already rejected the same values in wave 8, but `signEnvelope` silently
+      accepted them (hub#901, v0.1.27)
 - [ ] Migrate `platform-api` off bespoke logger to `createLogger` (pending)
 - [ ] Migrate `pipeline-worker` off bespoke logger to `createLogger` (pending)
 
