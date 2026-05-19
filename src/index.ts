@@ -7,6 +7,9 @@
 //   - webhook-signature: HMAC-SHA256 helpers for inbound webhook
 //     verification (used by pipeline webhook today; LVS / GitHub-style
 //     webhooks in any future service)
+//   - http-raw: tiny `writeJson` / `writeError` / `readJsonBody` helpers for
+//     raw `http.createServer` consumers (no Express). Pairs with
+//     `requireServiceAuthRawHttp`.
 
 export * from './service-auth';
 export * from './observability-base';
@@ -16,3 +19,13 @@ export type {
   ServiceContext,
   RequireServiceAuthRawHttpOptions,
 } from './auth/require-service-auth-raw-http';
+
+export { writeJson, writeError } from './http-raw/write-json';
+export type { WriteJsonOptions, WriteErrorOptions } from './http-raw/write-json';
+export { readJsonBody } from './http-raw/read-json-body';
+export type { ReadJsonBodyOptions } from './http-raw/read-json-body';
+export {
+  JsonBodyTooLargeError,
+  JsonBodyParseError,
+  JsonBodyTimeoutError,
+} from './http-raw/errors';
