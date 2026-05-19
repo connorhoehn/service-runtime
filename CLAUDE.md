@@ -24,7 +24,8 @@ includes a vitest-ban rule — **use Jest, not vitest**.
 | `src/service-auth.ts` | `SERVICE_AUTH_HEADER`, `CORRELATION_ID_HEADER`, `SignOptions`, `VerifyOptions`, `VerifyResult`, `signEnvelope()`, `verifyEnvelope()` |
 | `src/observability-base.ts` | `createLogger()`, `makeHealthHandler()`, and all supporting types |
 | `src/webhook-signature.ts` | `SIGNATURE_HEADER`, `generateWebhookSecret()`, `computeSignatureHex()`, `computeSignature()`, `verifySignature()` |
-| `src/index.ts` | Re-exports all three modules |
+| `src/auth/require-service-auth-raw-http.ts` | `requireServiceAuthRawHttp()`, `ServiceContext`, `RequireServiceAuthRawHttpOptions` — raw-http (non-Express) HMAC service-auth gate; pairs with the express variant in `pipeline-runtime` |
+| `src/index.ts` | Re-exports all four modules |
 
 ## Coding conventions
 

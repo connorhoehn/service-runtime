@@ -90,6 +90,13 @@ hand-rolled copies; agent context established.
       non-number. Closes the signer/verifier consistency gap: `verifyEnvelope`
       already rejected the same values in wave 8, but `signEnvelope` silently
       accepted them (hub#901, v0.1.27)
+- [x] Lift `requireServiceAuthRawHttp` middleware from websocket-gateway.
+      Raw-http (non-Express) service-auth gate that pairs with the express
+      variant in `pipeline-runtime`. Posture matrix preserved from gateway
+      verbatim (dev pass-through / prod 503 / 401 on bad envelope / handler
+      invoked with `req.serviceContext` on success). Consolidates the
+      cross-service duplication flagged in the DC v0.24 round-2 audit.
+      Adds 15 tests + index re-export + `CHANGELOG.md` (v0.1.28)
 - [ ] Migrate `platform-api` off bespoke logger to `createLogger` (pending)
 - [ ] Migrate `pipeline-worker` off bespoke logger to `createLogger` (pending)
 

@@ -11,3 +11,8 @@
 export * from './service-auth';
 export * from './observability-base';
 export * from './webhook-signature';
+export { requireServiceAuthRawHttp } from './auth/require-service-auth-raw-http';
+export type {
+  ServiceContext,
+  RequireServiceAuthRawHttpOptions,
+} from './auth/require-service-auth-raw-http';

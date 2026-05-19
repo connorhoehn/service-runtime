@@ -10,6 +10,7 @@ import {
   computeSignature,
   computeSignatureHex,
   verifySignature,
+  requireServiceAuthRawHttp,
 } from '../src/index';
 
 describe('index re-exports — package entry-point smoke test', () => {
@@ -37,4 +38,5 @@ describe('index re-exports — package entry-point smoke test', () => {
   it('computeSignature is exported', () => { expect(typeof computeSignature).toBe('function'); });
   it('computeSignatureHex is exported', () => { expect(typeof computeSignatureHex).toBe('function'); });
   it('verifySignature is exported', () => { expect(typeof verifySignature).toBe('function'); });
+  it('requireServiceAuthRawHttp is exported', () => { expect(typeof requireServiceAuthRawHttp).toBe('function'); });
 });
