@@ -30,5 +30,8 @@
     "ts-jest": "^29.4.9",
     "typescript": "~5.6.3",
     "typescript-eslint": "^8.0.0"
+  },
+  "dependencies": {
+    "distributed-core": "file:../distributed-core"
   }
 }
