@@ -32,6 +32,8 @@ export type {
   JwtVerifierOptions,
   JwtVerifier,
 } from './auth/verify-jwt';
+export { requireJwtExpress } from './auth/express-jwt';
+export type { RequireJwtExpressOptions } from './auth/express-jwt';
 
 // --- HTTP ---
 export { writeJson, writeError } from './http-raw/write-json';
@@ -45,6 +47,7 @@ export {
 } from './http-raw/errors';
 export { createCorsMiddleware } from './http/cors';
 export type { CorsOptions } from './http/cors';
+export { createCorsMiddlewareExpress } from './http/express-cors';
 
 // --- Lifecycle ---
 export {

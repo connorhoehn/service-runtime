@@ -1,6 +1,6 @@
 {
   "name": "@connorhoehn/service-runtime",
-  "version": "0.2.0",
+  "version": "0.2.1",
   "description": "Cross-cutting service runtime primitives — HMAC service-auth, pino observability conventions, webhook signature verification. Shared across platform-api, pipeline-worker, gateway, edge-gateway, realtime-fanout, LVS.",
   "main": "dist/index.js",
   "types": "dist/index.d.ts",
@@ -17,7 +17,11 @@
     "lint:fix": "eslint 'src/**/*.ts' 'test/**/*.ts' --fix"
   },
   "peerDependencies": {
-    "pino": "^9.0.0"
+    "pino": "^9.0.0",
+    "express": "^4.0.0 || ^5.0.0"
+  },
+  "peerDependenciesMeta": {
+    "express": { "optional": true }
   },
   "dependencies": {
     "distributed-core": "file:../distributed-core",
@@ -26,10 +30,12 @@
   },
   "devDependencies": {
     "@eslint/js": "^9.0.0",
+    "@types/express": "^4.17.21",
     "@types/jest": "^30.0.0",
     "@types/jsonwebtoken": "9.0.6",
     "@types/node": "^22.5.0",
     "eslint": "^9.0.0",
+    "express": "4.21.2",
     "jest": "^30.0.0",
     "pino": "^9.0.0",
     "pino-pretty": "^13.1.3",
