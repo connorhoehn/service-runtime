@@ -37,6 +37,7 @@ Object.defineProperty(exports, "__esModule", { value: true });
 exports.createLogger = createLogger;
 exports.makeHealthHandler = makeHealthHandler;
 const pino_1 = __importDefault(require("pino"));
+const request_context_1 = require("./context/request-context");
 /**
  * Build a pino logger with the platform-wide base shape:
  *   { service, ...context } merged into every log line.
@@ -72,6 +73,7 @@ function createLogger(opts) {
         base: baseFields,
         timestamp: pino_1.default.stdTimeFunctions.isoTime,
     };
+    let baseLogger;
     if (isDev) {
         let prettyTransport;
         try {
@@ -89,11 +91,38 @@ function createLogger(opts) {
         catch {
             prettyTransport = undefined;
         }
-        return prettyTransport
+        baseLogger = prettyTransport
             ? (0, pino_1.default)({ ...baseOptions, transport: prettyTransport })
             : (0, pino_1.default)(baseOptions);
     }
-    return (0, pino_1.default)(baseOptions);
+    else {
+        baseLogger = (0, pino_1.default)(baseOptions);
+    }
+    if (!opts.autoEnrichFromContext) {
+        return baseLogger;
+    }
+    // Wrap the logger so each call auto-enriches with the active RequestContext.
+    const enrichedMethods = new Set(['debug', 'info', 'warn', 'error', 'trace', 'fatal']);
+    return new Proxy(baseLogger, {
+        get(target, prop) {
+            if (enrichedMethods.has(prop) && typeof target[prop] === 'function') {
+                return (...args) => {
+                    const ctx = (0, request_context_1.getCurrentRequestContext)();
+                    if (ctx) {
+                        const child = target.child({
+                            correlationId: ctx.correlationId,
+                            ...(ctx.userId !== undefined ? { userId: ctx.userId } : {}),
+                        });
+                        child[prop](...args);
+                    }
+                    else {
+                        target[prop](...args);
+                    }
+                };
+            }
+            return target[prop];
+        },
+    });
 }
 const DEFAULT_TIMEOUT_MS = 5000;
 /**

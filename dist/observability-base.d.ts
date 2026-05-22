@@ -35,6 +35,12 @@ export interface CreateLoggerOptions {
     service: string;
     level?: string;
     context?: Record<string, unknown>;
+    /**
+     * When true, every log call automatically enriches the entry with
+     * `correlationId` and `userId` from the active RequestContext (if any).
+     * Defaults to false so existing consumers aren't surprised.
+     */
+    autoEnrichFromContext?: boolean;
 }
 /**
  * Build a pino logger with the platform-wide base shape:
