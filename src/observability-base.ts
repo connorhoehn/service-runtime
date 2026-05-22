@@ -31,6 +31,7 @@
  */
 
 import pino, { Logger, LoggerOptions } from 'pino';
+import { getCurrentRequestContext } from './context/request-context';
 
 export type { Logger };
 
@@ -38,6 +39,12 @@ export interface CreateLoggerOptions {
   service: string;
   level?: string;
   context?: Record<string, unknown>;
+  /**
+   * When true, every log call automatically enriches the entry with
+   * `correlationId` and `userId` from the active RequestContext (if any).
+   * Defaults to false so existing consumers aren't surprised.
+   */
+  autoEnrichFromContext?: boolean;
 }
 
 /**
@@ -80,6 +87,8 @@ export function createLogger(opts: CreateLoggerOptions): Logger {
     timestamp: pino.stdTimeFunctions.isoTime,
   };
 
+  let baseLogger: Logger;
+
   if (isDev) {
     let prettyTransport: LoggerOptions['transport'];
     try {
@@ -96,11 +105,38 @@ export function createLogger(opts: CreateLoggerOptions): Logger {
     } catch {
       prettyTransport = undefined;
     }
-    return prettyTransport
+    baseLogger = prettyTransport
       ? pino({ ...baseOptions, transport: prettyTransport })
       : pino(baseOptions);
+  } else {
+    baseLogger = pino(baseOptions);
   }
-  return pino(baseOptions);
+
+  if (!opts.autoEnrichFromContext) {
+    return baseLogger;
+  }
+
+  // Wrap the logger so each call auto-enriches with the active RequestContext.
+  const enrichedMethods = new Set(['debug', 'info', 'warn', 'error', 'trace', 'fatal']);
+  return new Proxy(baseLogger, {
+    get(target, prop: string) {
+      if (enrichedMethods.has(prop) && typeof (target as any)[prop] === 'function') {
+        return (...args: unknown[]) => {
+          const ctx = getCurrentRequestContext();
+          if (ctx) {
+            const child = target.child({
+              correlationId: ctx.correlationId,
+              ...(ctx.userId !== undefined ? { userId: ctx.userId } : {}),
+            });
+            (child as any)[prop](...args);
+          } else {
+            (target as any)[prop](...args);
+          }
+        };
+      }
+      return (target as any)[prop];
+    },
+  }) as Logger;
 }
 
 // --------------------------------------------------------------------

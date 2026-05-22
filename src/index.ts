@@ -71,3 +71,18 @@ export type {
   ConfigSchema,
   ConfigResult,
 } from './config/load-config';
+
+// --- Request Context ---
+export {
+  getCurrentRequestContext,
+  runWithRequestContext,
+  getCorrelationId,
+  getUserId,
+  requestContextMiddleware,
+  withRequestContextRawHttp,
+} from './context/request-context';
+export type {
+  RequestContext,
+  RequestContextMiddlewareOptions,
+  WithRequestContextRawHttpOptions,
+} from './context/request-context';
