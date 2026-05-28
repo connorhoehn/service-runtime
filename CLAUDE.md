@@ -24,8 +24,19 @@ includes a vitest-ban rule — **use Jest, not vitest**.
 | `src/service-auth.ts` | `SERVICE_AUTH_HEADER`, `CORRELATION_ID_HEADER`, `SignOptions`, `VerifyOptions`, `VerifyResult`, `signEnvelope()`, `verifyEnvelope()` |
 | `src/observability-base.ts` | `createLogger()`, `makeHealthHandler()`, and all supporting types |
 | `src/webhook-signature.ts` | `SIGNATURE_HEADER`, `generateWebhookSecret()`, `computeSignatureHex()`, `computeSignature()`, `verifySignature()` |
-| `src/auth/require-service-auth-raw-http.ts` | `requireServiceAuthRawHttp()`, `ServiceContext`, `RequireServiceAuthRawHttpOptions` — raw-http (non-Express) HMAC service-auth gate; pairs with the express variant in `pipeline-runtime` |
-| `src/index.ts` | Re-exports all four modules |
+| `src/auth/require-service-auth-raw-http.ts` | `requireServiceAuthRawHttp()`, `ServiceContext`, `RequireServiceAuthRawHttpOptions` — raw-http (non-Express) HMAC service-auth gate; pairs with the Express variant in `pipeline-runtime` |
+| `src/auth/verify-jwt.ts` | `createJwtVerifier()`, `requireJwt()`, `JwtVerifyError`, `JwtPayload`, `JwtVerifyErrorReason`, `JwtVerifierOptions`, `JwtVerifier` — JWT verification via JWKS or static secret + raw-http middleware |
+| `src/auth/express-jwt.ts` | `requireJwtExpress()`, `RequireJwtExpressOptions` — Express middleware variant of `requireJwt()` |
+| `src/http/cors.ts` | `createCorsMiddleware()`, `CorsOptions` — raw-http CORS middleware |
+| `src/http/express-cors.ts` | `createCorsMiddlewareExpress()` — Express variant; shares `CorsOptions` |
+| `src/http-raw/write-json.ts` | `writeJson()`, `writeError()`, `WriteJsonOptions`, `WriteErrorOptions` — raw `http.ServerResponse` JSON writers |
+| `src/http-raw/read-json-body.ts` | `readJsonBody()`, `ReadJsonBodyOptions` — bounded JSON body reader (size + timeout caps) |
+| `src/http-raw/errors.ts` | `JsonBodyTooLargeError`, `JsonBodyParseError`, `JsonBodyTimeoutError` |
+| `src/lifecycle/graceful-shutdown.ts` | `createShutdownManager()`, `drainHttpServer()`, `ShutdownHook`, `ShutdownManagerOptions`, `ShutdownManager` — SIGTERM/SIGINT trapping + ordered hook execution |
+| `src/observability/span.ts` | `withSpan()`, `createTracer()`, plus `context` and `trace` re-exports from `distributed-core` (OTel) |
+| `src/config/load-config.ts` | `loadConfig()`, `ConfigValidationError`, `ConfigField`, `ConfigFieldType`, `ConfigSchema`, `ConfigResult` — env-var config loader with typed schema |
+| `src/context/request-context.ts` | `getCurrentRequestContext()`, `runWithRequestContext()`, `getCorrelationId()`, `getUserId()`, `requestContextMiddleware()`, `withRequestContextRawHttp()`, plus options/context types — AsyncLocalStorage-based per-request context (correlation-id + user-id) |
+| `src/index.ts` | Re-exports every module above |
 
 ## Coding conventions
 
