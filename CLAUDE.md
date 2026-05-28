@@ -143,6 +143,148 @@ const sig = computeSignature(secret, rawBody);      // 'sha256=<hex>' — use fo
 const hex = computeSignatureHex(secret, rawBody);   // raw hex only — use for logging or custom formats
 ```
 
+**verify-jwt + express-jwt** (JWT bearer-token verification via JWKS):
+```ts
+import { createJwtVerifier, requireJwt, requireJwtExpress, JwtVerifyError } from '@connorhoehn/service-runtime';
+
+// Build a verifier once at startup — JWKS fetches are cached internally (default 10min).
+const verifyJwt = createJwtVerifier({
+  issuer: process.env.JWT_ISSUER!,        // e.g. 'https://cognito-idp.us-east-1.amazonaws.com/<pool-id>'
+  audience: process.env.JWT_AUDIENCE!,    // client ID; mismatches surface as reason='wrong-audience'
+  jwksUri: process.env.JWKS_URI!,         // typically <issuer>/.well-known/jwks.json
+});
+
+// Raw-http: wrap the protected handler. Attaches req.jwtPayload; 401 on failure.
+server.on('request', requireJwt(verifyJwt)(myHandler));
+
+// Express: middleware variant. Attaches decoded payload to req.jwt (or req.user via setUserOn).
+app.use('/api', requireJwtExpress(verifyJwt, { setUserOn: 'req.user' }));
+
+// Direct verification (e.g. for WS upgrades or non-HTTP token sources):
+try {
+  const payload = await verifyJwt(token);
+} catch (e) {
+  if (e instanceof JwtVerifyError) { /* e.reason: 'missing' | 'expired' | 'bad-signature' | 'wrong-audience' */ }
+}
+```
+
+**http/cors + http/express-cors** (CORS middleware):
+```ts
+import { createCorsMiddleware, createCorsMiddlewareExpress } from '@connorhoehn/service-runtime';
+
+const opts = {
+  origins: ['https://app.example.com'],   // ['*'] to allow all; per-request reflect-origin when listed
+  credentials: true,                       // sets Access-Control-Allow-Credentials
+  // methods / headers / maxAge have sensible defaults
+};
+
+// Raw-http: wraps a handler with CORS headers + OPTIONS preflight short-circuit.
+server.on('request', createCorsMiddleware(opts)(myHandler));
+
+// Express: same CorsOptions; mount before route handlers.
+app.use(createCorsMiddlewareExpress(opts));
+```
+
+**http-raw** (bounded JSON I/O for raw `http.ServerResponse`):
+```ts
+import {
+  writeJson, writeError, readJsonBody,
+  JsonBodyTooLargeError, JsonBodyParseError, JsonBodyTimeoutError,
+} from '@connorhoehn/service-runtime';
+
+server.on('request', async (req, res) => {
+  // Read JSON body with size + timeout caps (defaults: 1MB / 30s).
+  let body: unknown;
+  try {
+    body = await readJsonBody(req, { maxBytes: 64 * 1024, timeoutMs: 5_000 });
+  } catch (e) {
+    if (e instanceof JsonBodyTooLargeError) return writeError(res, 413, 'body too large', { code: 'BODY_TOO_LARGE' });
+    if (e instanceof JsonBodyParseError)   return writeError(res, 400, 'invalid JSON',   { code: 'BODY_PARSE' });
+    if (e instanceof JsonBodyTimeoutError) return writeError(res, 408, 'request timeout', { code: 'BODY_TIMEOUT' });
+    throw e;
+  }
+  // writeJson / writeError are idempotent — silent no-op if res.writableEnded.
+  writeJson(res, 200, { ok: true, echoed: body });
+});
+```
+
+**lifecycle/graceful-shutdown** (SIGTERM/SIGINT-bound ordered drain):
+```ts
+import { createShutdownManager, drainHttpServer } from '@connorhoehn/service-runtime';
+
+const shutdown = createShutdownManager({
+  hookTimeoutMs: 10_000,    // per-hook cap (default 10s)
+  budgetMs: 30_000,         // overall cap before force-exit (default 30s)
+});
+
+// Hooks run in REVERSE registration order (LIFO) — last registered drains first.
+shutdown.register('http',  () => drainHttpServer(server, 5_000));
+shutdown.register('queue', () => queue.close());
+shutdown.register('db',    () => db.end());
+
+// SIGTERM/SIGINT bound automatically (bindSignals: true by default).
+// Call shutdown.trigger('reason') to drain explicitly (tests, in-app failure escalation).
+```
+
+**observability/span** (OpenTelemetry spans, wraps `distributed-core`):
+```ts
+import { withSpan, createTracer } from '@connorhoehn/service-runtime';
+
+// Common case: run a function inside a named span — status, error, end() handled for you.
+const result = await withSpan(
+  'my-service.handleRequest',
+  { 'user.id': userId },
+  async () => doWork(),
+  { tracerName: 'my-service' },
+);
+
+// Advanced: get a Tracer for startActiveSpan / startSpan when withSpan isn't enough.
+const tracer = createTracer('my-service');
+```
+
+**config/load-config** (typed env-var loader, collects ALL errors before throwing):
+```ts
+import { loadConfig, ConfigValidationError } from '@connorhoehn/service-runtime';
+
+try {
+  const cfg = await loadConfig({
+    port:      { env: 'PORT',       type: 'number',  default: 3000 },
+    serviceId: { env: 'SERVICE_ID', type: 'string',  required: true },
+    debug:     { env: 'DEBUG',      type: 'boolean', default: false },
+    features:  { env: 'FEATURES',   type: 'json',    default: {} },
+    // requiredEnvVar gates prod-required behaviour: only required when
+    // NODE_ENV=production OR the named gate var is 'true'.
+    dbUrl:     { env: 'DB_URL',     type: 'string',  requiredEnvVar: 'REQUIRE_DB' },
+  });
+  // cfg.port is number, cfg.serviceId is string, cfg.debug is boolean, cfg.features is unknown.
+} catch (e) {
+  if (e instanceof ConfigValidationError) console.error(e.errors);   // string[] of all failures
+  throw e;
+}
+```
+
+**context/request-context** (per-request AsyncLocalStorage context):
+```ts
+import {
+  requestContextMiddleware, withRequestContextRawHttp,
+  getCurrentRequestContext, getCorrelationId, getUserId,
+} from '@connorhoehn/service-runtime';
+
+// Express: install once at the top of the middleware chain. Reads (or generates)
+// x-correlation-id, echoes it on the response, and binds the context for the
+// rest of the request lifetime.
+app.use(requestContextMiddleware());
+
+// Raw-http: wrap the entire handler instead of mounting middleware.
+server.on('request', withRequestContextRawHttp(async (req, res) => {
+  // Anywhere downstream — including across async hops — these accessors work
+  // without threading req through every layer:
+  log.info({ cid: getCorrelationId(), uid: getUserId() }, 'handling request');
+  const ctx = getCurrentRequestContext();         // full context for advanced use
+  ctx?.metadata.set('feature.flag.x', true);      // per-request scratch space
+}));
+```
+
 ## Key design decisions
 
 - **`signEnvelope`/`verifyEnvelope`** use HMAC-SHA256 over JWT intentionally —
