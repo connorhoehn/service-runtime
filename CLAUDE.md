@@ -38,6 +38,31 @@ includes a vitest-ban rule — **use Jest, not vitest**.
 | `src/context/request-context.ts` | `getCurrentRequestContext()`, `runWithRequestContext()`, `getCorrelationId()`, `getUserId()`, `requestContextMiddleware()`, `withRequestContextRawHttp()`, plus options/context types — AsyncLocalStorage-based per-request context (correlation-id + user-id) |
 | `src/index.ts` | Re-exports every module above |
 
+## Entry points
+
+Three published entry points (as of v0.3.0). Pick the one that matches
+the surface you actually need; smaller barrels keep Express types and
+runtime deps out of services that don't need them.
+
+| Import path | Symbols behind it | Notes |
+|---|---|---|
+| `@connorhoehn/service-runtime` | Entry-point-neutral surface: `signEnvelope` / `verifyEnvelope` + headers, `createLogger`, `makeHealthHandler`, webhook-signature helpers, lifecycle (`createShutdownManager`, `drainHttpServer`), OTel span (`withSpan`, `createTracer`), `loadConfig`, the request-context **accessors** (`getCurrentRequestContext`, `getCorrelationId`, `getUserId`, `runWithRequestContext`), and the **JWT verifier core** (`createJwtVerifier`, `JwtVerifyError`). | The root barrel. Use for symbols that don't bind to a transport. |
+| `@connorhoehn/service-runtime/express` | `requestContextMiddleware`, `requireJwtExpress`, `createCorsMiddlewareExpress`. | Express-coupled middleware factories. Importing this entry point is the signal to your bundler that Express types/runtime are on the dep graph. |
+| `@connorhoehn/service-runtime/raw-http` | `requireJwt`, `requireServiceAuthRawHttp`, `withRequestContextRawHttp`, `createCorsMiddleware`, `writeJson`, `writeError`, `readJsonBody`, and the `JsonBody*Error` classes. | Helpers for services on Node's built-in `http.createServer` (no Express). |
+
+**Backwards-compat shim, v0.3.x only.** The root barrel currently
+re-exports every Express and raw-http symbol with a `@deprecated` JSDoc
+marker. **These root re-exports are removed in v0.4.0** — migrate to
+the matching subpath import before adopting v0.4.x. The cross-barrel
+test in `test/subpath-exports.test.ts` enforces that root and subpath
+stay in lockstep for the v0.3.x line.
+
+**Heuristic:** if your symbol takes an Express `Request`/`Response` or
+mounts via `app.use(...)`, it lives behind `./express`. If it takes a
+raw Node `IncomingMessage`/`ServerResponse` or wraps a `http.createServer`
+listener, it lives behind `./raw-http`. Everything else stays on the
+root.
+
 ## Coding conventions
 
 - **TypeScript strict mode.** No `any`, no `ts-ignore` without a comment.
