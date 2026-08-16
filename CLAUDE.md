@@ -66,8 +66,10 @@ root.
 ## Coding conventions
 
 - **TypeScript strict mode.** No `any`, no `ts-ignore` without a comment.
-- **No runtime dependencies** beyond `pino` (peer). Keep it that way — every
-  adopter pulls in what they pin.
+- **Runtime dependencies are capped at the three we already have** —
+  `distributed-core` (OTel surface), `jsonwebtoken` and `jwks-rsa` (JWT
+  verification, added in v0.2.0). `pino` stays a peer. Adding a fourth needs
+  a real justification: every adopter inherits whatever we pin.
 - **Jest** is the test runner. One `*.test.ts` per module under `test/`.
 - **ESLint v9** (`eslint.config.mjs`). The vitest-ban rule rejects vitest imports.
 - **No comments unless the WHY is non-obvious.** Identifiers should be self-explaining.
@@ -137,6 +139,9 @@ import { createLogger, makeHealthHandler } from '@connorhoehn/service-runtime';
 const log = createLogger({
   service: 'my-service',
   context: { region: 'us-east-1' },   // optional — bound to every log line
+  autoEnrichFromContext: true,        // optional (v0.2.2) — stamps correlationId + userId
+                                      // from the active request context onto every line.
+                                      // Off by default; pairs with requestContextMiddleware.
 });
 log.info({ userId }, 'user action');
 
@@ -280,6 +285,12 @@ try {
     // requiredEnvVar gates prod-required behaviour: only required when
     // NODE_ENV=production OR the named gate var is 'true'.
     dbUrl:     { env: 'DB_URL',     type: 'string',  requiredEnvVar: 'REQUIRE_DB' },
+    // validate: per-field predicate. Return a string to fail, undefined to pass.
+    // Joins the same collected-error list as type/required failures. The value
+    // arrives as `unknown` (ConfigSchema erases the field generic), so narrow it:
+    region:    { env: 'REGION',     type: 'string',  default: 'us-east-1',
+                 validate: (v: unknown) =>
+                   (v as string).startsWith('us-') ? undefined : 'must be a US region' },
   });
   // cfg.port is number, cfg.serviceId is string, cfg.debug is boolean, cfg.features is unknown.
 } catch (e) {

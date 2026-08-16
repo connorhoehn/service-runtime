@@ -1,54 +1,130 @@
 # @connorhoehn/service-runtime
 
-Shared service runtime primitives for the platform — auth, structured
-logging, and webhook verification in one versioned dependency.
+Shared service runtime primitives for the platform — service auth,
+structured logging, HTTP plumbing, lifecycle, and config in one versioned
+dependency.
+
+This is a library, never a running service. It exists so that a new
+backend service can boot without re-deriving the same cross-cutting
+primitives in yet another repo.
+
+## Install
+
+Not published to npm. Consumers install from a GitHub ref, pinned exactly
+(no `^` ranges — the surface is pre-1.0):
+
+```jsonc
+"dependencies": {
+  "@connorhoehn/service-runtime": "github:connorhoehn/service-runtime#v0.3.1"
+}
+```
+
+`dist/` is committed to the repo and `prepare` skips the build when it is
+present, so installs need no build step.
+
+## Entry points
+
+Three of them. Pick the one matching the surface you need — the smaller
+barrels keep Express types and runtime out of services that don't use it.
+
+| Import path | What's behind it |
+|---|---|
+| `@connorhoehn/service-runtime` | Transport-neutral: service-auth, logging + health, webhook signatures, lifecycle, spans, config, request-context accessors, JWT verifier core |
+| `@connorhoehn/service-runtime/express` | `requestContextMiddleware`, `requireJwtExpress`, `createCorsMiddlewareExpress` |
+| `@connorhoehn/service-runtime/raw-http` | `requireJwt`, `requireServiceAuthRawHttp`, `withRequestContextRawHttp`, `createCorsMiddleware`, `writeJson`, `writeError`, `readJsonBody`, `JsonBody*Error` |
+
+Heuristic: takes an Express `Request`/`Response` or mounts via
+`app.use(...)` → `./express`. Takes a raw `IncomingMessage`/
+`ServerResponse` or wraps an `http.createServer` listener → `./raw-http`.
+Everything else → root.
+
+> **Deprecation, v0.3.x only.** The root barrel still re-exports every
+> Express and raw-http symbol, marked `@deprecated`. **Those re-exports
+> are removed in v0.4.0** — move to the subpath import before adopting
+> v0.4.x.
 
 ## What's in the box
 
+**Auth**
+
 - **`service-auth`** — HMAC-SHA256 envelope for service-to-service auth.
-  Wire format `v1.<serviceId>.<unixSec>.<base64url-hmac>`. Replay
-  protection via timestamp included in the MAC input. Secret rotation
-  via `secret: string | string[]` (verifier accepts list during cutover).
-- **`observability-base`** — `createLogger({service, level?, context?})`
-  returning a pino-typed logger; `makeHealthHandler({service, version,
-  checks, timeoutMs?})` returning an Express handler that emits the
-  documented JSON shape with per-check timeout.
+  Wire format `v1.<serviceId>.<unixSec>.<base64url-hmac>`. The timestamp
+  is inside the MAC input, so a replay can't pair a valid signature with a
+  forged timestamp. `secret: string | string[]` on the verifier is what
+  makes zero-downtime key rotation possible.
+- **`verify-jwt`** — `createJwtVerifier` (JWKS or static secret, cached
+  fetches), `requireJwt` for raw-http, `requireJwtExpress` for Express.
+  Failures carry a typed `reason`: `missing`, `expired`, `bad-signature`,
+  `wrong-audience`.
+- **`require-service-auth-raw-http`** — the service-auth gate as a
+  raw-http handler wrapper, with the dev-pass-through / prod-503 /
+  401-on-bad-envelope posture matrix.
 - **`webhook-signature`** — GitHub-style `X-...-Signature-256` HMAC
-  helpers (`computeSignature`, `computeSignatureHex`, `verifySignature`,
-  `generateWebhookSecret`). Used by inbound webhook endpoints; today
-  only platform-api's pipeline webhook, but generic enough for any
-  service.
+  helpers for inbound webhooks: `computeSignature`,
+  `computeSignatureHex`, `verifySignature`, `generateWebhookSecret`.
 
-## Adopters (today + planned)
+**Observability**
 
-| Service | service-auth | observability-base | webhook-signature |
-|---|---|---|---|
-| platform-api | ✅ in pipeline http-bridge + worker-router | pending migration | ✅ in pipeline webhook |
-| pipeline-worker | ✅ via worker-router import | pending | n/a |
-| websocket-gateway | pending | ✅ createLogger + makeHealthHandler | n/a |
-| edge-gateway (M3) | will adopt | will adopt | possibly |
-| realtime-fanout (M3) | will adopt | will adopt | n/a |
-| live-video-streaming | possibly | possibly | possibly |
+- **`observability-base`** — `createLogger` (pino, consistent JSON shape,
+  optional `autoEnrichFromContext` to stamp correlation and user IDs on
+  every line) and `makeHealthHandler`, which runs dependency checks in
+  parallel with per-check timeouts so one slow dependency can't hang the
+  probe.
+- **`observability/span`** — `withSpan` and `createTracer` for
+  OpenTelemetry, re-exported from distributed-core so there's a single
+  canonical implementation.
+- **`context/request-context`** — AsyncLocalStorage per-request context.
+  A correlation ID reaches deep call sites without being threaded through
+  every signature. Express middleware and a raw-http wrapper included.
 
-## Migration source
+**HTTP**
 
-Block 0 spike libs were originally at:
-- `platform-api/src/lib/service-auth.ts`
-- `platform-api/src/lib/observability-base.ts`
-- `platform-api/src/lib/webhookSignature.ts`
+- **`http/cors`** — CORS with origin reflection and OPTIONS preflight
+  short-circuit, in raw-http and Express flavors.
+- **`http-raw`** — `writeJson` / `writeError` (idempotent on
+  `res.writableEnded`) and `readJsonBody`, a bounded reader with size and
+  timeout caps that throws typed errors rather than a bare `SyntaxError`.
 
-Promoted here under M4.3a so pipeline-worker (and every future split
-service) consumes them as a versioned dependency rather than forking.
+**Runtime**
+
+- **`lifecycle/graceful-shutdown`** — `createShutdownManager` traps
+  SIGTERM/SIGINT and runs hooks LIFO with a per-hook timeout and an
+  overall budget before force-exit; `drainHttpServer` stops accepting and
+  waits out in-flight requests, so rolling deploys don't sever them.
+- **`config/load-config`** — typed env-var loader that collects **every**
+  validation failure before throwing, so one boot surfaces the full list
+  of misconfigured vars instead of the first.
+
+Call patterns for each module live in `CLAUDE.md` under "Quick
+reference".
+
+## Adopters
+
+| Service | Pinned at | Uses |
+|---|---|---|
+| websocket-gateway | v0.2.4 | createLogger, makeHealthHandler, signEnvelope, requireServiceAuthRawHttp, writeJson, withSpan, shutdown |
+| platform-api | v0.2.4 | createLogger, makeHealthHandler, withSpan, shutdown, requestContextMiddleware, getCorrelationId |
+| vnl-ads | v0.2.4 | verifySignature (inbound webhooks) |
+| message-queue | 0.3.1 (SHA) | createLogger, loadConfig |
+| realtime-modules | optional peer | none at runtime — inlines a wire-compatible v1 envelope signer |
 
 ## Local dev
 
 ```sh
 npm install
-npm test            # Jest — test files under test/
-npm run build       # produces dist/
+npm test          # Jest — test files under test/
+npm run typecheck # tsc --noEmit
+npm run lint      # eslint (includes a vitest-ban rule — use Jest)
+npm run build     # tsc → dist/
 ```
+
+`dist/` is committed. Any change to `src/` must rebuild and commit
+`dist/` in the same commit, or consumers silently resolve the previous
+build — that shipped broken in v0.2.1–v0.2.3.
 
 ## Versioning
 
-Pre-1.0; surface may evolve per consumer pull. Consumers pin
-specifically (no `^` ranges) until 1.0.
+Pre-1.0; the surface evolves as consumers pull on it. Bump the version on
+every API-surface change, then **tag the release and push the tag** —
+consumers install by GitHub ref, so an untagged version is unreleased.
+See `CHANGELOG.md` for release history and `ROADMAP.md` for what's next.

@@ -5,6 +5,241 @@ All notable changes to `@connorhoehn/service-runtime`.
 Pre-1.0 — minor bumps may include breaking changes if flagged. Versions
 correspond to git tags `vX.Y.Z`.
 
+## v0.3.2 — 2026-08-16
+
+Maintenance release. No API-surface change — every export, signature, and
+behaviour is identical to v0.3.1.
+
+### Documentation
+
+- **Backfilled `CHANGELOG.md` for v0.2.0 → v0.3.1.** Seven releases had
+  shipped with no entry; the file stopped at v0.1.29.
+- **`ROADMAP.md`** — header was still claiming "Current version: 0.1.23".
+  Refreshed to 0.3.1, added a live consumer table and a release-tag note,
+  corrected stale checkboxes (platform-api's logger migration is done;
+  Phase R3 is blocked because `edge-gateway` and `realtime-fanout` were
+  never created), and added Phase R6 (bootstrap surface, done) and Phase
+  R7 (entry-point split, current).
+- **`README.md`** — documented 12 modules instead of 3, added the three
+  entry points with the v0.4.0 deprecation warning, GitHub-ref install
+  instructions, and an accurate adopters table.
+- **`CLAUDE.md`** — corrected the "no runtime dependencies beyond pino"
+  rule, which had been false since v0.2.0 (`distributed-core`,
+  `jsonwebtoken`, `jwks-rsa` are runtime deps); documented
+  `createLogger`'s `autoEnrichFromContext` and `ConfigField.validate`,
+  both of which existed in code but appeared in no docs.
+
+### Fixed
+
+- Removed a dead `eslint-disable-next-line @typescript-eslint/no-explicit-any`
+  in `src/observability/span.ts` — the directive suppressed nothing and
+  was itself reported as a warning. Lint is now 0 errors / 13 warnings.
+
+### Release process
+
+`v0.3.0` and `v0.3.1` were tagged on 2026-08-16, months after the commits
+landed; until then the newest tag was `v0.2.4` and the subpath entry
+points were reachable only by raw SHA. Consumers install by GitHub ref —
+**an untagged version is an unreleased version.** Tag at release time.
+
+## v0.3.1 — 2026-05-29
+
+### Changed
+
+- **`distributed-core` dependency** — swapped `file:../distributed-core`
+  for `github:connorhoehn/distributed-core#93e891f9d21a5ae3` (DC
+  v0.39.0). The `file:` protocol made GitHub installs fail whenever npm
+  cloned this package into a temp dir where the sibling checkout wasn't
+  present; a SHA pin resolves the same for every consumer. Aligns with
+  the rest of the platform (gateway, message-queue, event-catalog,
+  operator) on the DC v0.39.0 SHA.
+
+### Notes
+
+- No API-surface change. The Express + raw-http subpaths from v0.3.0 are
+  unchanged.
+
+## v0.3.0 — 2026-05-28
+
+### Added
+
+- **Two subpath entry points**, so a consumer can pull in the HTTP flavor
+  it actually uses without dragging in the other:
+  - `@connorhoehn/service-runtime/express` — `requestContextMiddleware`,
+    `requireJwtExpress`, `createCorsMiddlewareExpress` (+ their options
+    types)
+  - `@connorhoehn/service-runtime/raw-http` — `requireJwt`,
+    `requireServiceAuthRawHttp`, `withRequestContextRawHttp`,
+    `createCorsMiddleware`, `writeJson`, `writeError`, `readJsonBody`,
+    and the three `JsonBody*Error` classes (+ their options types)
+
+  Source files did **not** move. `src/express/index.ts` and
+  `src/raw-http/index.ts` are re-export barrels over the existing
+  modules, so the split carries no behavioural risk.
+
+### Deprecated
+
+- **Every relocated name is still re-exported from the root barrel**,
+  each marked `@deprecated` in JSDoc. **These root re-exports are removed
+  in v0.4.0.** Migrate before adopting v0.4.x:
+
+  ```diff
+  - import { requireServiceAuthRawHttp, writeJson, readJsonBody }
+  -   from '@connorhoehn/service-runtime';
+  + import { requireServiceAuthRawHttp, writeJson, readJsonBody }
+  +   from '@connorhoehn/service-runtime/raw-http';
+
+  - import { requireJwtExpress, requestContextMiddleware }
+  -   from '@connorhoehn/service-runtime';
+  + import { requireJwtExpress, requestContextMiddleware }
+  +   from '@connorhoehn/service-runtime/express';
+  ```
+
+### Notes
+
+- Transport-agnostic exports stay on the root barrel and are **not** part
+  of the split: service-auth, observability-base, webhook-signature,
+  lifecycle, `observability/span`, `config/load-config`, the JWT verifier
+  core (`createJwtVerifier`, `JwtVerifyError`), and the request-context
+  accessors.
+- `test/subpath-exports.test.ts` asserts every subpath symbol is both
+  reachable and `===`-identical to its root re-export, so drift between
+  the two barrels fails the suite for as long as the compat shim lives.
+
+## v0.2.4 — 2026-05-22
+
+### Fixed
+
+- **Committed `dist/` was stale — built from a pre-v0.2.1 tree.** It was
+  missing `dist/auth/`, `dist/config/`, `dist/context/`, `dist/http/`,
+  `dist/lifecycle/`, and `dist/observability/` entirely. Because this
+  package installs from a GitHub ref and `prepare` skips the build when
+  `dist/index.js` already exists (see v0.2.1), consumers pinning
+  v0.2.1–v0.2.3 resolved a build with **no** JWT, CORS, config,
+  lifecycle, span, or request-context output — `requireJwtExpress` and
+  `runWithRequestContext` were importable in source but absent at
+  runtime. Force-rebuilt from clean and force-added every generated file.
+
+### Notes
+
+- The committed `dist/` is load-bearing for this distribution model. Any
+  release that changes `src/` must rebuild and commit `dist/` in the same
+  commit, or consumers silently get the previous build.
+
+## v0.2.3 — 2026-05-22
+
+### Notes
+
+- Version bump only; no source change. This is the **first tag that
+  contains the v0.2.2 request-context work** — see the tag note below.
+
+### Tag note
+
+The `v0.2.2` tag was placed one commit early, on `a496b02`, whose
+`package.json` reads `0.2.1`. A consumer pinning `#v0.2.2` therefore gets
+0.2.1 and **no** request-context module. Pin `#v0.2.3` or later for
+anything described under v0.2.2.
+
+## v0.2.2 — 2026-05-22
+
+### Added
+
+- **`runWithRequestContext(ctx, fn)`** / **`getCurrentRequestContext()`**
+  — AsyncLocalStorage-backed per-request context, so a correlation ID
+  reaches deep call sites without being threaded through every function
+  signature.
+- **`getCorrelationId()`** / **`getUserId()`** — convenience accessors
+  over the active context.
+- **`requestContextMiddleware()`** — Express middleware. Reads
+  `x-correlation-id`, generates one when absent, echoes it on the
+  response, and binds the context for the rest of the request.
+- **`withRequestContextRawHttp(handler)`** — same behaviour for raw
+  `http.createServer` consumers, applied by wrapping the handler rather
+  than mounting middleware.
+- **`createLogger({ autoEnrichFromContext: true })`** — opt-in flag that
+  injects `correlationId` and `userId` from the active context into every
+  log line. Off by default, so existing log output is unchanged.
+
+### Notes
+
+- 26 new tests (324 total).
+- `RequestContext.metadata` is a per-request `Map` for caller scratch
+  space; the library itself writes nothing into it.
+
+## v0.2.1 — 2026-05-21
+
+### Added
+
+- **`requireJwtExpress(verifier, opts?)`** — Express variant of
+  `requireJwt`. Bearer extraction plus `JwtVerifyError` classification;
+  attaches the decoded payload to `req.jwt`, or elsewhere via
+  `setUserOn`.
+- **`createCorsMiddlewareExpress(opts)`** — Express variant of
+  `createCorsMiddleware`, sharing the same `CorsOptions` shape.
+- **`express` as an optional peer dependency** (`^4.0.0 || ^5.0.0`), with
+  `express@4.21.2` in devDependencies for tests. Optional, so raw-http
+  consumers never install it.
+
+### Changed
+
+- **`dist/` is now committed to the repo**, and `prepare` runs the build
+  only when `dist/index.js` is absent. Mirrors the realtime-modules
+  pattern: npm clones this package into a temp dir for GitHub-ref
+  installs, where a `file:`-linked peer isn't available and a build would
+  fail. See the v0.2.4 entry for the failure mode this introduced.
+
+### Notes
+
+- 15 new tests (298 total).
+
+## v0.2.0 — 2026-05-21
+
+### Added
+
+Five modules, so new services (edge-gateway, OrgIQ, and successors) can
+bootstrap without re-deriving the same primitives per repo:
+
+- **`createJwtVerifier(opts)`**, **`requireJwt(verifier)`**,
+  **`JwtVerifyError`** (`src/auth/verify-jwt.ts`) — JWT bearer
+  verification against a JWKS endpoint or a static secret. JWKS fetches
+  are cached (`cacheMaxAge`, default 10 min). Failures surface as a typed
+  `reason`: `missing`, `expired`, `bad-signature`, `wrong-audience`.
+  `requireJwt` is the raw-http handler wrapper.
+- **`createCorsMiddleware(opts)`** (`src/http/cors.ts`) — raw-http CORS
+  with per-request origin reflection and an OPTIONS preflight
+  short-circuit.
+- **`createShutdownManager(opts?)`**, **`drainHttpServer(server,
+  timeoutMs?)`** (`src/lifecycle/graceful-shutdown.ts`) — SIGTERM/SIGINT
+  trapping with ordered hook execution. Hooks run **LIFO**, so the last
+  registered drains first. `hookTimeoutMs` defaults to 10 s per hook,
+  `budgetMs` to 30 s overall before force-exit; `drainHttpServer`
+  defaults to a 5 s timeout.
+- **`withSpan(...)`**, **`createTracer(name)`**, plus `context` and
+  `trace` (`src/observability/span.ts`) — OpenTelemetry spans. `withSpan`
+  and the OTel primitives are re-exported from `distributed-core` rather
+  than reimplemented, so there is one canonical implementation and
+  consumers already on DC migrate transparently.
+- **`loadConfig(schema, opts?)`**, **`ConfigValidationError`**
+  (`src/config/load-config.ts`) — typed env-var loader over a
+  `string | number | boolean | json` field schema. Collects **every**
+  validation failure before throwing (`error.errors: string[]`) instead
+  of failing on the first, so one boot surfaces the full list of
+  misconfigured vars. `requiredEnvVar` gates a field to
+  production-required; `validate` takes a per-field predicate returning
+  an error string.
+
+### Changed
+
+- **Three runtime dependencies added** — `distributed-core`,
+  `jsonwebtoken@9.0.3`, `jwks-rsa@3.2.2`. A deliberate exception to the
+  "no runtime dependencies beyond pino" rule: JWKS key fetching and JWT
+  signature verification are not worth reimplementing, and the OTel
+  surface is owned by distributed-core. All three are exact-pinned.
+
+### Notes
+
+- 283 total tests (up from 264). No changes to existing exports.
+
 ## v0.1.29 — 2026-05-19
 
 ### Added

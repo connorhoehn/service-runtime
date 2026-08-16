@@ -22,7 +22,6 @@ import { trace } from 'distributed-core';
  * `withSpan(name, attrs, fn, { tracerName: serviceName })` which handles
  * status, error recording, and end() automatically.
  */
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
 export function createTracer(serviceName: string): ReturnType<typeof trace.getTracer> {
   return trace.getTracer(serviceName);
 }

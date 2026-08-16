@@ -26,7 +26,6 @@ const distributed_core_2 = require("distributed-core");
  * `withSpan(name, attrs, fn, { tracerName: serviceName })` which handles
  * status, error recording, and end() automatically.
  */
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
 function createTracer(serviceName) {
     return distributed_core_2.trace.getTracer(serviceName);
 }

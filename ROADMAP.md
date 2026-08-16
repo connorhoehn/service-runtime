@@ -1,7 +1,30 @@
 # ROADMAP — @connorhoehn/service-runtime
 
-> Last updated: 2026-05-17
-> Current version: 0.1.23
+> Last updated: 2026-08-16
+> Current version: 0.3.1
+
+**Release tags.** `v0.3.0` and `v0.3.1` were tagged on 2026-08-16, well
+after the commits landed; before that the newest tag was `v0.2.4` and the
+subpath-exports work was reachable only by raw SHA. Separately, the
+`v0.2.2` tag sits one commit early (on a tree whose `package.json` reads
+`0.2.1`) — pin `#v0.2.3` or later for the request-context module. Tag
+every release at the time it lands; consumers install by GitHub ref, so
+an untagged version is an unreleased version.
+
+**Consumers today** (declared dependency + real `src/` imports):
+
+| Repo | Pin | Version |
+|---|---|---|
+| platform-api | `#v0.2.4` | 0.2.4 |
+| websocket-gateway | `#v0.2.4` | 0.2.4 |
+| vnl-ads | `#v0.2.4` | 0.2.4 |
+| message-queue | `#ca365e8` | 0.3.1 |
+| realtime-modules | `^0.2.0` (optional peer) | unresolvable — not on npm |
+
+`event-catalog` and `realtime-modules` reference this package only in
+comments; both reimplement a primitive inline (health shape, v1 envelope
+signing) rather than importing it. Consolidation candidates, not
+consumers.
 
 This library provides cross-cutting runtime primitives (service auth,
 observability, webhook verification) shared across the platform. The
@@ -97,8 +120,14 @@ hand-rolled copies; agent context established.
       invoked with `req.serviceContext` on success). Consolidates the
       cross-service duplication flagged in the DC v0.24 round-2 audit.
       Adds 15 tests + index re-export + `CHANGELOG.md` (v0.1.28)
-- [ ] Migrate `platform-api` off bespoke logger to `createLogger` (pending)
-- [ ] Migrate `pipeline-worker` off bespoke logger to `createLogger` (pending)
+- [x] Migrate `platform-api` off bespoke logger to `createLogger` — done;
+      platform-api now imports across 8 source files (`createLogger`,
+      `makeHealthHandler`, `withSpan`, `createShutdownManager`,
+      `drainHttpServer`, `requestContextMiddleware`, `getCorrelationId`)
+- [~] Migrate `pipeline-worker` off bespoke logger to `createLogger` —
+      **obsolete.** No `pipeline-worker` repo exists; the work moved into
+      `pipeline-runtime`, which no longer declares this package as a
+      dependency. Close unless pipeline-runtime picks it back up.
 
 ---
 
@@ -115,15 +144,25 @@ src/utils/structured-logger.ts as of v0.1.1 pin). Remaining items:
 
 ---
 
-## Phase R3 — M3 gateway-split adoption
+## Phase R3 — M3 gateway-split adoption (stalled — services never split)
 
-Goal: edge-gateway and realtime-fanout (both new services from the M3 split)
-adopt all three modules at boot rather than hand-rolling each.
+Goal was: edge-gateway and realtime-fanout (both new services from the M3
+split) adopt all three modules at boot rather than hand-rolling each.
+
+**Status 2026-08-16:** neither `edge-gateway` nor `realtime-fanout` exists
+as a repo; realtime-fanout lives on inside websocket-gateway
+(`src/realtime-fanout/`). This phase is blocked on a split that hasn't
+happened, not on anything in this library. Revisit if the split is
+revived.
 
 - [ ] edge-gateway: service-auth, observability-base, webhook-signature
-- [ ] realtime-fanout: service-auth, observability-base
-- [ ] live-video-streaming: webhook-signature for LVS callbacks (coordinate
-      via handoff)
+      — blocked, no repo
+- [ ] realtime-fanout: service-auth, observability-base — blocked, no repo
+- [ ] live-video-streaming: webhook-signature for LVS callbacks — repo
+      exists, no dependency declared and no imports
+
+Unplanned adopters that arrived instead: `vnl-ads` (webhook-signature) and
+`message-queue` (`createLogger` + `loadConfig`).
 
 ---
 
@@ -152,6 +191,10 @@ Goal: fill the known gaps before this library is stable enough to freeze.
 Goal: the public API is stable enough to remove the "no `^` ranges" policy
 and let consumers use minor-version ranges.
 
+**Gated on R7.** The entry-point split has to finish — root re-exports
+removed, every consumer on subpath imports — before the surface is worth
+freezing.
+
 - [x] Remove all remaining spike-era comments from source files (hub#241, commit 296ec98, v0.1.7)
 - [ ] Formal semver guarantee: majors only for breaking changes
 - [ ] **Ed25519 wire format (hub#184):** Add `ed25519.<svcId>.<keyId>.<ts>.<sig>`
@@ -173,6 +216,63 @@ and let consumers use minor-version ranges.
 - [ ] OpenAPI-like machine-readable export manifest (if needed by
       distributed-core k8s operator for service graph injection)
 - [ ] Tag `v1.0.0` and push
+
+---
+
+## Phase R6 — Service bootstrap surface (done, v0.2.0–v0.2.4)
+
+Goal: a new service can boot on this package alone, without re-deriving
+JWT verification, CORS, shutdown, tracing, config, or request context.
+
+- [x] JWT verification via JWKS or static secret — `createJwtVerifier`,
+      `requireJwt`, `JwtVerifyError` (v0.2.0)
+- [x] CORS middleware, raw-http — `createCorsMiddleware` (v0.2.0)
+- [x] Graceful shutdown — `createShutdownManager` (LIFO hooks, per-hook
+      and overall budgets) + `drainHttpServer` (v0.2.0)
+- [x] OTel spans — `withSpan` / `createTracer`, wrapping distributed-core
+      rather than reimplementing (v0.2.0)
+- [x] Typed env-var config loader — `loadConfig`, collecting every
+      validation error before throwing (v0.2.0)
+- [x] Express variants — `requireJwtExpress`,
+      `createCorsMiddlewareExpress`, express as an optional peer (v0.2.1)
+- [x] AsyncLocalStorage request context + `createLogger`
+      `autoEnrichFromContext` opt-in (v0.2.2, first tagged in v0.2.3)
+- [x] Commit `dist/` and skip `prepare`'s build when it exists, so
+      GitHub-ref installs work without a build step (v0.2.1)
+- [x] Fix the stale committed `dist/` that shipped v0.2.1–v0.2.3 without
+      any of the above at runtime (v0.2.4)
+
+Accepted cost: three runtime dependencies (`distributed-core`,
+`jsonwebtoken`, `jwks-rsa`), a deliberate exception to the pino-only rule.
+**CLAUDE.md still claims "no runtime dependencies beyond pino" and needs
+correcting.**
+
+---
+
+## Phase R7 — Entry-point split (current, v0.3.0 → v0.4.0)
+
+Goal: Express types and runtime stay off the dependency graph of services
+that don't use Express, via subpath entry points.
+
+- [x] `./express` and `./raw-http` subpath barrels; root keeps
+      `@deprecated` re-exports as a v0.3.x compat shim (v0.3.0)
+- [x] Cross-barrel test asserting root and subpath stay identical
+      (`test/subpath-exports.test.ts`)
+- [x] Tag and push v0.3.0 / v0.3.1 so tag-pinned consumers can move
+      (2026-08-16)
+- [ ] **Migrate consumers to 0.3.x and to subpath imports.** As of
+      2026-08-16 every import in every consumer still comes from the root
+      barrel — there is not one `/express` or `/raw-http` import in the
+      fleet. websocket-gateway is the big one (`requireServiceAuthRawHttp`,
+      `writeJson` → `/raw-http`); platform-api needs
+      `requestContextMiddleware` → `/express`.
+- [ ] **v0.4.0: remove the root re-exports.** Blocked on the item above —
+      shipping it today breaks platform-api, websocket-gateway, and
+      vnl-ads. Do not cut v0.4.0 until the fleet is migrated and pinned.
+- [ ] Decide `realtime-modules`' `^0.2.0` optional peer: the package is
+      not on npm, so the range cannot resolve. Either point it at a
+      GitHub ref or drop the peer entry and keep the inlined
+      implementation it already documents.
 
 ---
 
