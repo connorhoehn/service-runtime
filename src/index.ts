@@ -19,6 +19,7 @@
 // for one minor release as a compat shim.
 
 export * from './service-auth';
+export * from './http-service-auth';
 export * from './observability-base';
 export * from './webhook-signature';
 
@@ -64,60 +65,60 @@ export type {
 } from './auth/verify-jwt';
 
 // =============================================================================
-// COMPAT: removed in v0.4.0. Import from ./express or ./raw-http.
+// COMPAT: retained for compatibility. Import from ./express or ./raw-http.
 //
 // Each re-export below is marked @deprecated. Consumers should migrate to the
 // subpath entry points (`@connorhoehn/service-runtime/express` or
-// `@connorhoehn/service-runtime/raw-http`) before v0.4.0 lands.
+// `@connorhoehn/service-runtime/raw-http`) when migrating imports.
 // =============================================================================
 
 // --- COMPAT: Express middleware (moved to ./express in v0.3.0) ---
 
-/** @deprecated Import from `@connorhoehn/service-runtime/express`. Removed in v0.4.0. */
+/** @deprecated Import from `@connorhoehn/service-runtime/express`. Legacy alias retained. */
 export { requestContextMiddleware } from './context/request-context';
-/** @deprecated Import from `@connorhoehn/service-runtime/express`. Removed in v0.4.0. */
+/** @deprecated Import from `@connorhoehn/service-runtime/express`. Legacy alias retained. */
 export type { RequestContextMiddlewareOptions } from './context/request-context';
 
-/** @deprecated Import from `@connorhoehn/service-runtime/express`. Removed in v0.4.0. */
+/** @deprecated Import from `@connorhoehn/service-runtime/express`. Legacy alias retained. */
 export { requireJwtExpress } from './auth/express-jwt';
-/** @deprecated Import from `@connorhoehn/service-runtime/express`. Removed in v0.4.0. */
+/** @deprecated Import from `@connorhoehn/service-runtime/express`. Legacy alias retained. */
 export type { RequireJwtExpressOptions } from './auth/express-jwt';
 
-/** @deprecated Import from `@connorhoehn/service-runtime/express`. Removed in v0.4.0. */
+/** @deprecated Import from `@connorhoehn/service-runtime/express`. Legacy alias retained. */
 export { createCorsMiddlewareExpress } from './http/express-cors';
 
 // --- COMPAT: raw-http helpers (moved to ./raw-http in v0.3.0) ---
 
-/** @deprecated Import from `@connorhoehn/service-runtime/raw-http`. Removed in v0.4.0. */
+/** @deprecated Import from `@connorhoehn/service-runtime/raw-http`. Legacy alias retained. */
 export { requireJwt } from './auth/verify-jwt';
 
-/** @deprecated Import from `@connorhoehn/service-runtime/raw-http`. Removed in v0.4.0. */
+/** @deprecated Import from `@connorhoehn/service-runtime/raw-http`. Legacy alias retained. */
 export { requireServiceAuthRawHttp } from './auth/require-service-auth-raw-http';
-/** @deprecated Import from `@connorhoehn/service-runtime/raw-http`. Removed in v0.4.0. */
+/** @deprecated Import from `@connorhoehn/service-runtime/raw-http`. Legacy alias retained. */
 export type {
   ServiceContext,
   RequireServiceAuthRawHttpOptions,
 } from './auth/require-service-auth-raw-http';
 
-/** @deprecated Import from `@connorhoehn/service-runtime/raw-http`. Removed in v0.4.0. */
+/** @deprecated Import from `@connorhoehn/service-runtime/raw-http`. Legacy alias retained. */
 export { withRequestContextRawHttp } from './context/request-context';
-/** @deprecated Import from `@connorhoehn/service-runtime/raw-http`. Removed in v0.4.0. */
+/** @deprecated Import from `@connorhoehn/service-runtime/raw-http`. Legacy alias retained. */
 export type { WithRequestContextRawHttpOptions } from './context/request-context';
 
-/** @deprecated Import from `@connorhoehn/service-runtime/raw-http`. Removed in v0.4.0. */
+/** @deprecated Import from `@connorhoehn/service-runtime/raw-http`. Legacy alias retained. */
 export { createCorsMiddleware } from './http/cors';
-/** @deprecated Import from `@connorhoehn/service-runtime/raw-http`. Removed in v0.4.0. */
+/** @deprecated Import from `@connorhoehn/service-runtime/raw-http`. Legacy alias retained. */
 export type { CorsOptions } from './http/cors';
 
-/** @deprecated Import from `@connorhoehn/service-runtime/raw-http`. Removed in v0.4.0. */
+/** @deprecated Import from `@connorhoehn/service-runtime/raw-http`. Legacy alias retained. */
 export { writeJson, writeError } from './http-raw/write-json';
-/** @deprecated Import from `@connorhoehn/service-runtime/raw-http`. Removed in v0.4.0. */
+/** @deprecated Import from `@connorhoehn/service-runtime/raw-http`. Legacy alias retained. */
 export type { WriteJsonOptions, WriteErrorOptions } from './http-raw/write-json';
-/** @deprecated Import from `@connorhoehn/service-runtime/raw-http`. Removed in v0.4.0. */
+/** @deprecated Import from `@connorhoehn/service-runtime/raw-http`. Legacy alias retained. */
 export { readJsonBody } from './http-raw/read-json-body';
-/** @deprecated Import from `@connorhoehn/service-runtime/raw-http`. Removed in v0.4.0. */
+/** @deprecated Import from `@connorhoehn/service-runtime/raw-http`. Legacy alias retained. */
 export type { ReadJsonBodyOptions } from './http-raw/read-json-body';
-/** @deprecated Import from `@connorhoehn/service-runtime/raw-http`. Removed in v0.4.0. */
+/** @deprecated Import from `@connorhoehn/service-runtime/raw-http`. Legacy alias retained. */
 export {
   JsonBodyTooLargeError,
   JsonBodyParseError,

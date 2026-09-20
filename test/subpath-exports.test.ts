@@ -61,7 +61,7 @@ describe('subpath barrels — @connorhoehn/service-runtime/raw-http', () => {
   });
 });
 
-describe('subpath barrels — v0.3.0 → v0.4.0 root-barrel compat promise', () => {
+describe('subpath barrels — root-barrel compatibility promise', () => {
   const runtimeKeys = (mod: Record<string, unknown>): string[] =>
     Object.keys(mod).filter((k) => mod[k] !== undefined);
 

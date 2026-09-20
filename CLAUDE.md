@@ -50,12 +50,12 @@ runtime deps out of services that don't need them.
 | `@connorhoehn/service-runtime/express` | `requestContextMiddleware`, `requireJwtExpress`, `createCorsMiddlewareExpress`. | Express-coupled middleware factories. Importing this entry point is the signal to your bundler that Express types/runtime are on the dep graph. |
 | `@connorhoehn/service-runtime/raw-http` | `requireJwt`, `requireServiceAuthRawHttp`, `withRequestContextRawHttp`, `createCorsMiddleware`, `writeJson`, `writeError`, `readJsonBody`, and the `JsonBody*Error` classes. | Helpers for services on Node's built-in `http.createServer` (no Express). |
 
-**Backwards-compat shim, v0.3.x only.** The root barrel currently
+**Backwards-compat shim, v0.3.x and v0.4.x.** The root barrel currently
 re-exports every Express and raw-http symbol with a `@deprecated` JSDoc
-marker. **These root re-exports are removed in v0.4.0** — migrate to
-the matching subpath import before adopting v0.4.x. The cross-barrel
+marker. **These root re-exports remain available in v0.4.0** — migrate to
+the matching subpath import for new code. The cross-barrel
 test in `test/subpath-exports.test.ts` enforces that root and subpath
-stay in lockstep for the v0.3.x line.
+stay in lockstep for the v0.3.x and v0.4.x lines.
 
 **Heuristic:** if your symbol takes an Express `Request`/`Response` or
 mounts via `app.use(...)`, it lives behind `./express`. If it takes a

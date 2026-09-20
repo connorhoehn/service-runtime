@@ -35,6 +35,7 @@ var __exportStar = (this && this.__exportStar) || function(m, exports) {
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.JsonBodyTimeoutError = exports.JsonBodyParseError = exports.JsonBodyTooLargeError = exports.readJsonBody = exports.writeError = exports.writeJson = exports.createCorsMiddleware = exports.withRequestContextRawHttp = exports.requireServiceAuthRawHttp = exports.requireJwt = exports.createCorsMiddlewareExpress = exports.requireJwtExpress = exports.requestContextMiddleware = exports.JwtVerifyError = exports.createJwtVerifier = exports.getUserId = exports.getCorrelationId = exports.runWithRequestContext = exports.getCurrentRequestContext = exports.ConfigValidationError = exports.loadConfig = exports.trace = exports.context = exports.createTracer = exports.withSpan = exports.drainHttpServer = exports.createShutdownManager = void 0;
 __exportStar(require("./service-auth"), exports);
+__exportStar(require("./http-service-auth"), exports);
 __exportStar(require("./observability-base"), exports);
 __exportStar(require("./webhook-signature"), exports);
 // --- Lifecycle ---
@@ -62,43 +63,43 @@ var verify_jwt_1 = require("./auth/verify-jwt");
 Object.defineProperty(exports, "createJwtVerifier", { enumerable: true, get: function () { return verify_jwt_1.createJwtVerifier; } });
 Object.defineProperty(exports, "JwtVerifyError", { enumerable: true, get: function () { return verify_jwt_1.JwtVerifyError; } });
 // =============================================================================
-// COMPAT: removed in v0.4.0. Import from ./express or ./raw-http.
+// COMPAT: retained for compatibility. Import from ./express or ./raw-http.
 //
 // Each re-export below is marked @deprecated. Consumers should migrate to the
 // subpath entry points (`@connorhoehn/service-runtime/express` or
-// `@connorhoehn/service-runtime/raw-http`) before v0.4.0 lands.
+// `@connorhoehn/service-runtime/raw-http`) when migrating imports.
 // =============================================================================
 // --- COMPAT: Express middleware (moved to ./express in v0.3.0) ---
-/** @deprecated Import from `@connorhoehn/service-runtime/express`. Removed in v0.4.0. */
+/** @deprecated Import from `@connorhoehn/service-runtime/express`. Legacy alias retained. */
 var request_context_2 = require("./context/request-context");
 Object.defineProperty(exports, "requestContextMiddleware", { enumerable: true, get: function () { return request_context_2.requestContextMiddleware; } });
-/** @deprecated Import from `@connorhoehn/service-runtime/express`. Removed in v0.4.0. */
+/** @deprecated Import from `@connorhoehn/service-runtime/express`. Legacy alias retained. */
 var express_jwt_1 = require("./auth/express-jwt");
 Object.defineProperty(exports, "requireJwtExpress", { enumerable: true, get: function () { return express_jwt_1.requireJwtExpress; } });
-/** @deprecated Import from `@connorhoehn/service-runtime/express`. Removed in v0.4.0. */
+/** @deprecated Import from `@connorhoehn/service-runtime/express`. Legacy alias retained. */
 var express_cors_1 = require("./http/express-cors");
 Object.defineProperty(exports, "createCorsMiddlewareExpress", { enumerable: true, get: function () { return express_cors_1.createCorsMiddlewareExpress; } });
 // --- COMPAT: raw-http helpers (moved to ./raw-http in v0.3.0) ---
-/** @deprecated Import from `@connorhoehn/service-runtime/raw-http`. Removed in v0.4.0. */
+/** @deprecated Import from `@connorhoehn/service-runtime/raw-http`. Legacy alias retained. */
 var verify_jwt_2 = require("./auth/verify-jwt");
 Object.defineProperty(exports, "requireJwt", { enumerable: true, get: function () { return verify_jwt_2.requireJwt; } });
-/** @deprecated Import from `@connorhoehn/service-runtime/raw-http`. Removed in v0.4.0. */
+/** @deprecated Import from `@connorhoehn/service-runtime/raw-http`. Legacy alias retained. */
 var require_service_auth_raw_http_1 = require("./auth/require-service-auth-raw-http");
 Object.defineProperty(exports, "requireServiceAuthRawHttp", { enumerable: true, get: function () { return require_service_auth_raw_http_1.requireServiceAuthRawHttp; } });
-/** @deprecated Import from `@connorhoehn/service-runtime/raw-http`. Removed in v0.4.0. */
+/** @deprecated Import from `@connorhoehn/service-runtime/raw-http`. Legacy alias retained. */
 var request_context_3 = require("./context/request-context");
 Object.defineProperty(exports, "withRequestContextRawHttp", { enumerable: true, get: function () { return request_context_3.withRequestContextRawHttp; } });
-/** @deprecated Import from `@connorhoehn/service-runtime/raw-http`. Removed in v0.4.0. */
+/** @deprecated Import from `@connorhoehn/service-runtime/raw-http`. Legacy alias retained. */
 var cors_1 = require("./http/cors");
 Object.defineProperty(exports, "createCorsMiddleware", { enumerable: true, get: function () { return cors_1.createCorsMiddleware; } });
-/** @deprecated Import from `@connorhoehn/service-runtime/raw-http`. Removed in v0.4.0. */
+/** @deprecated Import from `@connorhoehn/service-runtime/raw-http`. Legacy alias retained. */
 var write_json_1 = require("./http-raw/write-json");
 Object.defineProperty(exports, "writeJson", { enumerable: true, get: function () { return write_json_1.writeJson; } });
 Object.defineProperty(exports, "writeError", { enumerable: true, get: function () { return write_json_1.writeError; } });
-/** @deprecated Import from `@connorhoehn/service-runtime/raw-http`. Removed in v0.4.0. */
+/** @deprecated Import from `@connorhoehn/service-runtime/raw-http`. Legacy alias retained. */
 var read_json_body_1 = require("./http-raw/read-json-body");
 Object.defineProperty(exports, "readJsonBody", { enumerable: true, get: function () { return read_json_body_1.readJsonBody; } });
-/** @deprecated Import from `@connorhoehn/service-runtime/raw-http`. Removed in v0.4.0. */
+/** @deprecated Import from `@connorhoehn/service-runtime/raw-http`. Legacy alias retained. */
 var errors_1 = require("./http-raw/errors");
 Object.defineProperty(exports, "JsonBodyTooLargeError", { enumerable: true, get: function () { return errors_1.JsonBodyTooLargeError; } });
 Object.defineProperty(exports, "JsonBodyParseError", { enumerable: true, get: function () { return errors_1.JsonBodyParseError; } });
