@@ -1,7 +1,7 @@
 # ROADMAP — @connorhoehn/service-runtime
 
-> Last updated: 2026-08-16
-> Current version: 0.3.1
+> Last updated: 2026-10-14
+> Current version: 0.4.1
 
 **Release tags.** `v0.3.0` and `v0.3.1` were tagged on 2026-08-16, well
 after the commits landed; before that the newest tag was `v0.2.4` and the
@@ -266,9 +266,9 @@ that don't use Express, via subpath entry points.
       fleet. websocket-gateway is the big one (`requireServiceAuthRawHttp`,
       `writeJson` → `/raw-http`); platform-api needs
       `requestContextMiddleware` → `/express`.
-- [ ] **v0.4.0: remove the root re-exports.** Blocked on the item above —
-      shipping it today breaks platform-api, websocket-gateway, and
-      vnl-ads. Do not cut v0.4.0 until the fleet is migrated and pinned.
+- [ ] **Remove the root re-exports (later major).** NOTE: v0.4.0 shipped WITH them anyway. Blocked on the item above —
+      shipping it breaks platform-api, websocket-gateway, and
+      vnl-ads. Do not remove them until the fleet is migrated and pinned.
 - [ ] Decide `realtime-modules`' `^0.2.0` optional peer: the package is
       not on npm, so the range cannot resolve. Either point it at a
       GitHub ref or drop the peer entry and keep the inlined

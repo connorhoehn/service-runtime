@@ -5,6 +5,23 @@ All notable changes to `@connorhoehn/service-runtime`.
 Pre-1.0 — minor bumps may include breaking changes if flagged. Versions
 correspond to git tags `vX.Y.Z`.
 
+## v0.4.1 — 2026-10-14
+
+Maintenance release (lane S1). No API-surface change.
+
+- **distributed-core v0.42.1 -> v0.48.0**, pinned at the full sha
+  `077d7594cc412e3153ace47ce0f0b4be60df84d5`. Consumers that take this
+  release no longer install a second 0.42.1 copy. The OpenTelemetry
+  exporters are optional peers of distributed-core from 0.47; this package
+  only uses the tracing API, so it installs none.
+- **Changelog backfill (lane S1).** v0.3.3 converged distributed-core onto
+  v0.41.0; v0.3.4 moved it to v0.42.0 (SWIM default); v0.4.0 added the
+  service-signature binding to HTTP method, path and body (`7a0e338`) and
+  shipped with the root re-exports still in place.
+- **ROADMAP.md** header refreshed to 0.4.1; the "do not cut v0.4.0 without
+  removing root re-exports" item is marked as not followed: 0.4.0 shipped
+  with them, and removal is deferred to a later major.
+
 ## v0.3.2 — 2026-08-16
 
 Maintenance release. No API-surface change — every export, signature, and
