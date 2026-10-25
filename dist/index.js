@@ -104,4 +104,5 @@ var errors_1 = require("./http-raw/errors");
 Object.defineProperty(exports, "JsonBodyTooLargeError", { enumerable: true, get: function () { return errors_1.JsonBodyTooLargeError; } });
 Object.defineProperty(exports, "JsonBodyParseError", { enumerable: true, get: function () { return errors_1.JsonBodyParseError; } });
 Object.defineProperty(exports, "JsonBodyTimeoutError", { enumerable: true, get: function () { return errors_1.JsonBodyTimeoutError; } });
+__exportStar(require("./capabilities"), exports);
 //# sourceMappingURL=index.js.map

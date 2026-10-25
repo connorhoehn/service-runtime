@@ -45,4 +45,5 @@ export { readJsonBody } from './http-raw/read-json-body';
 export type { ReadJsonBodyOptions } from './http-raw/read-json-body';
 /** @deprecated Import from `@connorhoehn/service-runtime/raw-http`. Legacy alias retained. */
 export { JsonBodyTooLargeError, JsonBodyParseError, JsonBodyTimeoutError, } from './http-raw/errors';
+export * from './capabilities';
 //# sourceMappingURL=index.d.ts.map

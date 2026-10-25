@@ -1,7 +1,7 @@
 {
   "name": "@connorhoehn/service-runtime",
-  "version": "0.4.1",
-  "description": "Cross-cutting service runtime primitives \u2014 HMAC service-auth, pino observability conventions, webhook signature verification. Shared across platform-api, pipeline-worker, gateway, edge-gateway, realtime-fanout, LVS.",
+  "version": "0.5.0",
+  "description": "Cross-cutting service runtime primitives — HMAC service-auth, pino observability conventions, webhook signature verification. Shared across platform-api, pipeline-worker, gateway, edge-gateway, realtime-fanout, LVS.",
   "main": "dist/index.js",
   "types": "dist/index.d.ts",
   "exports": {
@@ -17,7 +17,15 @@
       "types": "./dist/raw-http/index.d.ts",
       "default": "./dist/raw-http/index.js"
     },
-    "./package.json": "./package.json"
+    "./package.json": "./package.json",
+    "./signing": {
+      "types": "./dist/signing.d.ts",
+      "default": "./dist/signing.js"
+    },
+    "./capabilities": {
+      "types": "./dist/capabilities.d.ts",
+      "default": "./dist/capabilities.js"
+    }
   },
   "files": [
     "dist/**/*",
@@ -62,5 +70,21 @@
     "ts-jest": "^29.4.9",
     "typescript": "~5.6.3",
     "typescript-eslint": "^8.0.0"
+  },
+  "typesVersions": {
+    "*": {
+      "express": [
+        "dist/express/index.d.ts"
+      ],
+      "raw-http": [
+        "dist/raw-http/index.d.ts"
+      ],
+      "signing": [
+        "dist/signing.d.ts"
+      ],
+      "capabilities": [
+        "dist/capabilities.d.ts"
+      ]
+    }
   }
 }

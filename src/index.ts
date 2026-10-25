@@ -124,3 +124,5 @@ export {
   JsonBodyParseError,
   JsonBodyTimeoutError,
 } from './http-raw/errors';
+
+export * from './capabilities';

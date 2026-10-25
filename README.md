@@ -145,3 +145,24 @@ trust boundaries rather than treating IDs sharing one secret as isolated users.
 Legacy body-only envelope helpers and root-barrel aliases remain compatible;
 the previously planned alias removal is deferred so adopters need no unrelated
 import migration for this additive release.
+
+### Static capability validation
+
+`@connorhoehn/service-runtime/capabilities` exports `evaluateCapabilities`,
+`assertCapabilities` and `RuntimeCapabilityError`. Supply providers
+(`{ id, capabilities }`) and feature requirements (`{ feature, provider, capabilities }`)
+before opening resources. Identifiers use letters, digits, `.`, `:`, `_`, `-`,
+start with a letter and have at most 96 characters. Capabilities are extensible
+identifiers, not configuration values. Duplicate provider IDs are errors.
+
+Hosts choose requirements for their enabled features and runtime profile. For
+example, durable jobs require `persistent` and `conditional-write`; replicas may
+also require `shared`. Ephemeral presence can still use an in-memory adapter.
+These declarations describe guarantees verified by adapter contract tests; they
+do not probe dependency availability or replace authorization. Use existing
+health probes/readiness gates for live failures.
+
+`@connorhoehn/service-runtime/signing` exports the existing envelope and HTTP
+request signing helpers through a small Node crypto-only boundary. It shares
+implementation and identity with the root entrypoint. Neither new subpath starts
+services, installs signal handlers or opens connections.

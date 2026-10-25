@@ -5,6 +5,11 @@ All notable changes to `@connorhoehn/service-runtime`.
 Pre-1.0 — minor bumps may include breaking changes if flagged. Versions
 correspond to git tags `vX.Y.Z`.
 
+## v0.5.0 — 2026-10-25
+
+- Add pure `./capabilities` evaluation and assertion for host-declared adapter requirements. Collect missing, ambiguous and malformed declarations before startup; diagnostics contain identifiers and locations, never adapter configuration.
+- Add `./signing`, sharing the existing HTTP HMAC implementation without importing telemetry, loggers or JWT modules. Existing root exports remain available.
+
 ## v0.4.1 — 2026-10-14
 
 Maintenance release (lane S1). No API-surface change.
