@@ -5,6 +5,12 @@ All notable changes to `@connorhoehn/service-runtime`.
 Pre-1.0 — minor bumps may include breaking changes if flagged. Versions
 correspond to git tags `vX.Y.Z`.
 
+## v0.5.1 — 2026-10-26
+
+- Fix HTTP drain on early Node 20: connections whose active responses finish during shutdown are closed once idle, without truncating the responses or waiting for the keep-alive timeout.
+- Clear shutdown timers when a custom `onDone` returns, stop starting hooks after the overall budget expires, and invoke `onDone` only once even if it throws.
+- **Behavior correction:** failed/timed-out hooks still allow remaining cleanup within the budget, but now report exit code 1 instead of a misleading successful exit. Successful drains continue to report 0. No exports or call signatures changed.
+
 ## v0.5.0 — 2026-10-25
 
 - Add pure `./capabilities` evaluation and assertion for host-declared adapter requirements. Collect missing, ambiguous and malformed declarations before startup; diagnostics contain identifiers and locations, never adapter configuration.

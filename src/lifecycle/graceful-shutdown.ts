@@ -14,6 +14,7 @@
 //   - The entire drain must complete within 30 s (budgetMs) or overall timeout
 //     fires and the process exits with code 1.
 //   - On clean drain the process exits with code 0 (configurable via onDone).
+//     Hook failures still drain remaining hooks, then report code 1.
 
 import type { Server } from 'http';
 
@@ -73,50 +74,40 @@ export function createShutdownManager(opts: ShutdownManagerOptions = {}): Shutdo
   const hooks: ShutdownHook[] = [];
   let triggered = false;
 
-  async function runShutdown(signal: string): Promise<void> {
+  async function runShutdown(signal: string): Promise<number> {
     logger.info(`[graceful-shutdown] received ${signal} — draining ${hooks.length} hook(s)`);
-
-    const budget = new Promise<void>((_, reject) =>
-      setTimeout(() => reject(new Error(`Overall shutdown budget exceeded (${budgetMs}ms)`)), budgetMs),
-    );
-
-    const drain = (async () => {
-      // Reverse order: last registered, first drained.
-      const toRun = [...hooks].reverse();
-      for (const hook of toRun) {
-        logger.info(`[graceful-shutdown] running hook: ${hook.name}`);
-        try {
-          await withTimeout(Promise.resolve(hook.fn()), hookTimeoutMs, hook.name);
-          logger.info(`[graceful-shutdown] hook done: ${hook.name}`);
-        } catch (err) {
-          logger.error(
-            `[graceful-shutdown] hook error: ${hook.name}`,
-            err instanceof Error ? err.message : String(err),
-          );
-        }
+    const deadline = performance.now() + budgetMs;
+    let failed = false;
+    // One bounded hook timer at a time avoids leaving an overall-budget timer
+    // alive after a custom onDone returns. Do not start hooks after the budget.
+    for (const hook of [...hooks].reverse()) {
+      const remaining = deadline - performance.now();
+      if (remaining <= 0) { failed = true; break; }
+      logger.info(`[graceful-shutdown] running hook: ${hook.name}`);
+      try {
+        await withTimeout(Promise.resolve(hook.fn()), Math.min(hookTimeoutMs, remaining), hook.name);
+        logger.info(`[graceful-shutdown] hook done: ${hook.name}`);
+      } catch (err) {
+        failed = true;
+        logger.error(`[graceful-shutdown] hook error: ${hook.name}`, err instanceof Error ? err.message : String(err));
       }
-    })();
-
-    try {
-      await Promise.race([drain, budget]);
-      logger.info('[graceful-shutdown] drain complete — exiting 0');
-      onDone(0);
-    } catch (err) {
-      logger.error(
-        '[graceful-shutdown] budget exceeded — force exit',
-        err instanceof Error ? err.message : String(err),
-      );
-      onDone(1);
     }
+    if (performance.now() >= deadline) {
+      failed = true;
+      logger.error('[graceful-shutdown] budget exceeded — force exit');
+    }
+    const code = failed ? 1 : 0;
+    logger.info(`[graceful-shutdown] drain complete — exiting ${code}`);
+    return code;
   }
 
   function trigger(signal = 'manual'): void {
     if (triggered) return;
     triggered = true;
-    runShutdown(signal).catch((err) => {
+    runShutdown(signal).then(onDone, (err) => {
       logger.error('[graceful-shutdown] unexpected error in runShutdown', String(err));
       onDone(1);
-    });
+    }).catch(err => { logger.error('[graceful-shutdown] onDone failed', String(err)); });
   }
 
   if (bindSignals) {
@@ -138,18 +129,27 @@ export function createShutdownManager(opts: ShutdownManagerOptions = {}): Shutdo
  */
 export function drainHttpServer(server: Server, timeoutMs = 5_000): Promise<void> {
   return new Promise((resolve, reject) => {
-    const tid = setTimeout(() => {
-      server.closeAllConnections?.();
-      reject(new Error(`drainHttpServer timed out after ${timeoutMs}ms`));
-    }, timeoutMs);
-
-    server.close((err) => {
+    let settled = false;
+    const finish = (error?: Error) => {
+      if (settled) return;
+      settled = true;
       clearTimeout(tid);
-      if (err) {
-        reject(err);
-      } else {
-        resolve();
-      }
-    });
+      clearInterval(idle);
+      if (error) reject(error);
+      else resolve();
+    };
+    const tid = setTimeout(() => {
+      finish(new Error(`drainHttpServer timed out after ${timeoutMs}ms`));
+      server.closeAllConnections?.();
+    }, timeoutMs);
+    // Early Node 20 closes already-idle sockets, but can keep a connection alive
+    // when its active response finishes during drain. Reap only idle sockets;
+    // accepted responses retain the full deadline to finish.
+    const idle = setInterval(() => server.closeIdleConnections?.(), 25);
+    idle.unref();
+    try {
+      server.close(err => finish(err));
+      server.closeIdleConnections?.();
+    } catch (error) { finish(error instanceof Error ? error : new Error(String(error))); }
   });
 }
