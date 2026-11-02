@@ -166,3 +166,15 @@ health probes/readiness gates for live failures.
 request signing helpers through a small Node crypto-only boundary. It shares
 implementation and identity with the root entrypoint. Neither new subpath starts
 services, installs signal handlers or opens connections.
+
+### Local work attempt ownership (0.6.0)
+
+`@connorhoehn/service-runtime/work` exports `maintainAttempt`. A host supplies
+its conditional renewal callback and a conservative local lease window. Renewals
+serialize; the deadline is measured from send time using a monotonic clock. A
+rejected, late or hanging renewal aborts the guard even while IO is pending.
+`run` observes late promise failures, `assertLive` fences local result handling,
+and `stop` clears timers/listeners. The host must still check its store's attempt
+token at every authoritative write and stop owned subprocesses on abort. This is
+a lifecycle primitive, not a queue, database, process supervisor or dispatcher.
+No timer or transport starts merely by importing the subpath.

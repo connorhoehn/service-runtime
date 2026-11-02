@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.6.0 — 2026-11-02
+
+Add the dependency-free `work` subpath with callback-driven attempt ownership,
+serialized renewals, monotonic send-time deadlines, AbortSignal cancellation
+and observed late IO. Extracted from AgentCore's execution guard; host stores
+retain conditional-write/fence authority. Existing exports are unchanged.
+
 All notable changes to `@connorhoehn/service-runtime`.
 
 Pre-1.0 — minor bumps may include breaking changes if flagged. Versions
