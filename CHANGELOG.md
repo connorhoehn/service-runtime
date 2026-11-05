@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.6.1 — 2026-11-04
+
+Maintenance release. No API-surface change.
+
+- **distributed-core v0.48.0 -> v0.50.1**, pinned at the full sha
+  `eea5c874766dea15b8b1f58b969af991b289a42c`. The root symbols this package
+  imports (`withSpan`, `context`, `trace`, `assertRequiredInProd` and the
+  webhook helpers) are unchanged; consumers that take this release no longer
+  nest a 0.48.0 copy.
+- **License declared: MIT.** Adds `LICENSE` (shipped in `files`) and
+  `"license": "MIT"`, matching the owner's other libraries.
+
 ## 0.6.0 — 2026-11-02
 
 Add the dependency-free `work` subpath with callback-driven attempt ownership,
