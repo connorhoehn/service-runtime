@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.7.2 — 2026-11-07
+
+- Bump distributed-core to 0.51.2 (real rebuilt dist; 0.51.1 consumers ran 0.50.1 code). Webhook signature tests moved to the `t=,sha256=` header.
+
 ## 0.7.1 — 2026-11-07
 
 - Bump distributed-core to 0.51.1 (security releases 0.51.0/0.51.1).

@@ -34,10 +34,10 @@ describe('generateWebhookSecret', () => {
 // ---------------------------------------------------------------------------
 
 describe('computeSignature', () => {
-  it('returns a sha256= prefixed hex digest', () => {
+  it('returns a t=<unix>,sha256=<hex> header', () => {
     const body = Buffer.from('{"event":"test"}');
     const sig = computeSignature('mysecret', body);
-    expect(sig).toMatch(/^sha256=[0-9a-f]{64}$/);
+    expect(sig).toMatch(/^t=\d+,sha256=[0-9a-f]{64}$/);
   });
 
   it('throws on empty-string secret (propagates from computeSignatureHex)', () => {
@@ -68,8 +68,9 @@ describe('computeSignature', () => {
 
   it('matches the known HMAC-SHA256 digest for a fixed input', () => {
     // Computed independently: echo -n 'hello' | openssl dgst -sha256 -hmac 'key' => b19c...
-    const expected = 'sha256=' + createHmac('sha256', 'key').update('hello').digest('hex');
-    expect(computeSignature('key', Buffer.from('hello'))).toBe(expected);
+    // 0.51: the HMAC covers "<t>.<body>" and the header carries t=.
+    const expected = 't=1700000000,sha256=' + createHmac('sha256', 'key').update('1700000000.hello').digest('hex');
+    expect(computeSignature('key', Buffer.from('hello'), 1700000000)).toBe(expected);
   });
 });
 
@@ -83,11 +84,11 @@ describe('computeSignatureHex', () => {
     expect(hex).toMatch(/^[0-9a-f]{64}$/);
   });
 
-  it('is consistent with computeSignature (hex portion matches)', () => {
+  it('keeps its body-only meaning (differs from the timestamped header digest)', () => {
     const body = Buffer.from('hello');
     const hex = computeSignatureHex('key', body);
-    const full = computeSignature('key', body);
-    expect(full).toBe(`sha256=${hex}`);
+    expect(hex).toBe(createHmac('sha256', 'key').update('hello').digest('hex'));
+    expect(computeSignature('key', body, 1700000000)).not.toContain(hex);
   });
 
   it('is deterministic for the same inputs', () => {
@@ -160,12 +161,23 @@ describe('verifySignature', () => {
   });
 
   it('returns false when the sha256= prefix is missing', () => {
-    const noPrefix = validHeader().slice('sha256='.length);
+    const noPrefix = validHeader().split('sha256=')[1];
     expect(verifySignature(secret, body, noPrefix)).toBe(false);
   });
 
+  it('refuses the legacy body-only header unless allowLegacyFormat is set', () => {
+    const legacy = 'sha256=' + computeSignatureHex(secret, body);
+    expect(verifySignature(secret, body, legacy)).toBe(false);
+    expect(verifySignature(secret, body, legacy, { allowLegacyFormat: true })).toBe(true);
+  });
+
+  it('refuses a timestamp outside the tolerance window', () => {
+    const old = computeSignature(secret, body, Math.floor(Date.now() / 1000) - 3600);
+    expect(verifySignature(secret, body, old)).toBe(false);
+  });
+
   it('returns false when the digest is wrong', () => {
-    expect(verifySignature(secret, body, 'sha256=' + 'a'.repeat(64))).toBe(false);
+    expect(verifySignature(secret, body, `t=${Math.floor(Date.now() / 1000)},sha256=` + 'a'.repeat(64))).toBe(false);
   });
 
   it('returns false when the body has been tampered with', () => {
@@ -185,9 +197,10 @@ describe('verifySignature', () => {
   });
 
   it('returns false for a header with same char-length but larger byte-length (multi-byte chars)', () => {
-    // 'sha256=' (7 chars) + 64 × 'é' (64 chars, but 128 UTF-8 bytes) = 71 chars, 135 bytes.
-    // expected is 71 chars and 71 bytes; buffers differ in byte-length → returns false.
-    const multiByteHeader = 'sha256=' + 'é'.repeat(64);
+    // 64 × 'é' is 64 chars but 128 UTF-8 bytes: same char count as the real
+    // digest, different byte length → returns false.
+    const t = validHeader().split(',')[0];
+    const multiByteHeader = `${t},sha256=` + 'é'.repeat(64);
     expect(multiByteHeader.length).toBe(validHeader().length); // same char count
     expect(verifySignature(secret, body, multiByteHeader)).toBe(false);
   });
