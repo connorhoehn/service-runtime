@@ -8,7 +8,7 @@
 // Compat: these names are still re-exported from the root barrel until
 // v0.4.0. Prefer this entry point for new code.
 Object.defineProperty(exports, "__esModule", { value: true });
-exports.JsonBodyTimeoutError = exports.JsonBodyParseError = exports.JsonBodyTooLargeError = exports.readJsonBody = exports.writeError = exports.writeJson = exports.createCorsMiddleware = exports.withRequestContextRawHttp = exports.requireServiceAuthRawHttp = exports.requireJwt = void 0;
+exports.JsonBodyTimeoutError = exports.JsonBodyParseError = exports.JsonBodyTooLargeError = exports.readRawBody = exports.readJsonBody = exports.writeError = exports.writeJson = exports.createCorsMiddleware = exports.withRequestContextRawHttp = exports.requireServiceAuthRawHttp = exports.requireJwt = void 0;
 // --- Auth ---
 var verify_jwt_1 = require("../auth/verify-jwt");
 Object.defineProperty(exports, "requireJwt", { enumerable: true, get: function () { return verify_jwt_1.requireJwt; } });
@@ -26,6 +26,7 @@ Object.defineProperty(exports, "writeJson", { enumerable: true, get: function ()
 Object.defineProperty(exports, "writeError", { enumerable: true, get: function () { return write_json_1.writeError; } });
 var read_json_body_1 = require("../http-raw/read-json-body");
 Object.defineProperty(exports, "readJsonBody", { enumerable: true, get: function () { return read_json_body_1.readJsonBody; } });
+Object.defineProperty(exports, "readRawBody", { enumerable: true, get: function () { return read_json_body_1.readRawBody; } });
 var errors_1 = require("../http-raw/errors");
 Object.defineProperty(exports, "JsonBodyTooLargeError", { enumerable: true, get: function () { return errors_1.JsonBodyTooLargeError; } });
 Object.defineProperty(exports, "JsonBodyParseError", { enumerable: true, get: function () { return errors_1.JsonBodyParseError; } });

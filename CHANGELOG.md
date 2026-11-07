@@ -1,5 +1,90 @@
 # Changelog
 
+## 0.7.0 — 2026-11-07
+
+**Breaking for `requireServiceAuthRawHttp`.** The raw-HTTP gate now verifies
+the request-bound envelope and fails closed. Security review fix package 13.
+`signEnvelope`, `verifyEnvelope`, `signServiceRequest` and
+`verifyServiceRequest` are unchanged.
+
+- **Request binding.** The gate uses `verifyServiceRequest`: the MAC covers
+  method, path with query string, body and an `audience` naming the receiver,
+  so a captured header no longer replays against another route or another
+  service sharing the secret. `audience` is a new option, required whenever a
+  secret is configured. TTL is now 60 s and future skew 10 s (was 300 s / 30 s);
+  both are options (`ttlSec`, `toleranceSec`).
+- **Legacy envelopes for one release.** `legacyBodyOnly: true` also accepts the
+  old body-only `signEnvelope(body, …)` header and logs a `DEPRECATED` warning
+  once per process for each service still sending it.
+  `req.serviceContext.binding` says which form was accepted (`'request'` or
+  `'legacy-body'`). The flag is removed in 0.8.0.
+- **Body cap before verification.** The body is read with the new
+  `readRawBody` (exported from `./raw-http`, shared with `readJsonBody`):
+  `maxBytes` default 1 MiB, `timeoutMs` default 30 s. Over the cap → 413
+  `BODY_TOO_LARGE`; timeout → 408. An injected `readBody` is held to the same cap.
+- **Fails closed without a secret, whatever `NODE_ENV` says.** No secret → 503
+  `AUTH_NOT_CONFIGURED`. The only way through is the explicit development flag
+  `SERVICE_AUTH_DISABLED=true` (or `disabled: true`), which is itself refused
+  when `NODE_ENV=production`. `nodeEnv` no longer opens anything.
+- **Generic 401.** Every refusal (missing header, malformed, stale, unknown
+  service, bad signature, replay) is `401 { "error": "SERVICE_AUTH_INVALID" }`.
+  The reason goes to `logger.debug` only; the old `code`/`reason` fields are gone.
+- **32-byte minimum secret.** A shorter secret (shared, rotated or per-service)
+  throws when the gate is constructed. A whitespace-only `secret` string still
+  counts as unset.
+- **Replay cache.** A header seen before on POST, PUT, PATCH or DELETE is
+  refused. `replayWindowSec` defaults to `ttlSec` and entries are always kept
+  until the signature itself expires; `0` turns it off. The cache is in-memory
+  and process-wide (gates built per request share it), capped at 100 000
+  entries (503 `REPLAY_CACHE_FULL` beyond that). It does not span replicas. Two
+  identical mutating requests signed in the same second now collide: put a
+  request id in the body.
+- **Per-service secrets.** `serviceSecrets: { [serviceId]: secret | secret[] }`.
+  A service listed there is verified against its own secret only, never the
+  shared one. `secret` now also takes a rotation array.
+- **`oncall-cli` dropped from the default allow-list**, which is now
+  `['orchestrator']` plus the keys of `serviceSecrets`. To admit an operator
+  CLI, list it in `allowedServices` and give it its own `serviceSecrets` entry.
+
+### What each consumer must change
+
+- **realtime-examples (gateway internal routes)** — the only direct user of
+  the gate, through `guardServiceAuthRawHttp` (`src/middleware/service-auth-guard.ts`).
+  Pass `audience` (for example `'realtime-gateway'`) and `legacyBodyOnly: true`
+  for the transition; map `SERVICE_AUTH_DEV_OPEN` onto `disabled` (or rename it
+  to `SERVICE_AUTH_DISABLED`); make sure `SERVICE_AUTH_SECRET` is at least 32
+  bytes. Remove `oncall-cli` from the three allow-lists (`src/server.ts`
+  ~2679 and ~2701, `src/realtime-fanout/api-routes.ts` ~1238) unless a real
+  CLI exists, and then give it its own secret. Build the gate once per route
+  if possible. Update tests that assert on the old 401 `reason` field. Every
+  caller of these routes must sign with `signServiceRequest` (or
+  `createServiceRequestHeaders`) using the gateway's audience before the flag
+  is removed.
+- **aws-agentcore middleware internal routes** — `routes/internal-devbox.ts`
+  and `routes/internal-work-graph-compute.ts` verify body-only
+  `verifyEnvelope`; move them to `verifyServiceRequest` with a per-route
+  audience, as `lib/service-auth.ts` already does. Move the body-only signer in
+  `work-graph/producer.ts` and every call into the gateway's gated routes to
+  `signServiceRequest`. Secrets at least 32 bytes.
+- **message-queue** — already verifies request-bound (`src/api/serviceAuth.ts`),
+  but copies the old posture: no secret and `NODE_ENV` not `production` lets
+  everything through. Fail closed unless an explicit disable flag is set,
+  refuse secrets under 32 bytes, add a replay cache for mutating routes, and
+  accept per-service secrets keyed by `MQ_SERVICE_AUTH_ALLOWED_SERVICES`.
+  Its client and CLI need no signing change.
+- **event-catalog** — signs to message-queue with
+  `createServiceRequestHeaders`; no code change. Its `MQ_SERVICE_AUTH_SECRET`
+  must be at least 32 bytes and, once message-queue takes per-service secrets,
+  set to event-catalog's own.
+- **platform-api** — verifies body-only `verifyEnvelope` in
+  `middleware/serviceOnBehalfOf.ts`, `routes/internal-pipeline-access.ts`,
+  `routes/internal-video-sessions.ts`, `routes/internal-work-graph.ts` and
+  `pipeline/runAccess.ts`, and signs body-only in
+  `pipeline/agent/DevboxAgentClient.ts`, `work-graph/runtime.ts` and
+  `routes/agentLoops.ts`. Move each pair to `signServiceRequest` /
+  `verifyServiceRequest` with an audience, and use its own per-service secret
+  when calling the gateway.
+
 ## 0.6.1 — 2026-11-04
 
 Maintenance release. No API-surface change.

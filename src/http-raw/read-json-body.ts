@@ -31,29 +31,26 @@ export interface ReadJsonBodyOptions {
   timeoutMs?: number;
 }
 
-const DEFAULT_MAX_BYTES = 1024 * 1024;
+export const DEFAULT_MAX_BYTES = 1024 * 1024;
 const DEFAULT_TIMEOUT_MS = 30_000;
 
 /**
- * Drain `req`, parse the buffered bytes as JSON, and return the result.
- * Caller-facing errors (size cap / parse failure / timeout) are surfaced as
- * typed errors so callers can branch on the specific failure without
- * string-matching.
+ * Drain `req` into a Buffer, refusing to hold more than `maxBytes` (default
+ * 1MB) and giving up after `timeoutMs` (default 30s). Shared by
+ * `readJsonBody` and the service-auth gate, which must cap the body before
+ * it verifies a signature over it.
  *
- * Empty body → returns `null` (JSON convention; avoids `JSON.parse('')`).
- *
- * The reader detaches all listeners and clears the timer on every exit path
- * so it can be safely used in a per-request hot path without leaking
- * listeners on the underlying socket.
+ * Rejects with `JsonBodyTooLargeError` / `JsonBodyTimeoutError` (the names
+ * predate this helper) or the stream's own error.
  */
-export function readJsonBody(
+export function readRawBody(
   req: IncomingMessage,
   opts: ReadJsonBodyOptions = {},
-): Promise<unknown> {
+): Promise<Buffer> {
   const maxBytes = opts.maxBytes ?? DEFAULT_MAX_BYTES;
   const timeoutMs = opts.timeoutMs ?? DEFAULT_TIMEOUT_MS;
 
-  return new Promise<unknown>((resolve, reject) => {
+  return new Promise<Buffer>((resolve, reject) => {
     const chunks: Buffer[] = [];
     let total = 0;
     let settled = false;
@@ -83,23 +80,7 @@ export function readJsonBody(
     };
 
     const onEnd = (): void => {
-      settle(() => {
-        const raw = Buffer.concat(chunks).toString('utf8');
-        if (raw.length === 0) {
-          resolve(null);
-          return;
-        }
-        try {
-          resolve(JSON.parse(raw));
-        } catch (err) {
-          reject(
-            new JsonBodyParseError(
-              err instanceof Error ? err.message : 'invalid JSON body',
-              err,
-            ),
-          );
-        }
-      });
+      settle(() => resolve(Buffer.concat(chunks)));
     };
 
     const onError = (err: Error): void => {
@@ -117,4 +98,32 @@ export function readJsonBody(
     req.on('end', onEnd);
     req.on('error', onError);
   });
+}
+
+/**
+ * Drain `req`, parse the buffered bytes as JSON, and return the result.
+ * Caller-facing errors (size cap / parse failure / timeout) are surfaced as
+ * typed errors so callers can branch on the specific failure without
+ * string-matching.
+ *
+ * Empty body → returns `null` (JSON convention; avoids `JSON.parse('')`).
+ *
+ * The reader detaches all listeners and clears the timer on every exit path
+ * so it can be safely used in a per-request hot path without leaking
+ * listeners on the underlying socket.
+ */
+export async function readJsonBody(
+  req: IncomingMessage,
+  opts: ReadJsonBodyOptions = {},
+): Promise<unknown> {
+  const raw = (await readRawBody(req, opts)).toString('utf8');
+  if (raw.length === 0) return null;
+  try {
+    return JSON.parse(raw);
+  } catch (err) {
+    throw new JsonBodyParseError(
+      err instanceof Error ? err.message : 'invalid JSON body',
+      err,
+    );
+  }
 }

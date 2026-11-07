@@ -26,7 +26,7 @@ export type { CorsOptions } from '../http/cors';
 // --- JSON body helpers ---
 export { writeJson, writeError } from '../http-raw/write-json';
 export type { WriteJsonOptions, WriteErrorOptions } from '../http-raw/write-json';
-export { readJsonBody } from '../http-raw/read-json-body';
+export { readJsonBody, readRawBody } from '../http-raw/read-json-body';
 export type { ReadJsonBodyOptions } from '../http-raw/read-json-body';
 export {
   JsonBodyTooLargeError,

@@ -3,14 +3,15 @@ import type { IncomingMessage, ServerResponse } from 'http';
 import {
   requireServiceAuthRawHttp,
   signEnvelope,
+  signServiceRequest,
   SERVICE_AUTH_HEADER,
 } from '../../src';
+import { __internal as gateInternal } from '../../src/auth/require-service-auth-raw-http';
 
 // ---------------------------------------------------------------------------
-// Minimal req/res fakes — keeping this in-test instead of pulling in supertest
-// because the wrapper only touches `req.headers`, `req.url`, the data/end
-// events, and the `writeHead`/`end` writer surface. A 30-line fake covers it
-// faithfully and avoids adding a devDep just for one test file.
+// Minimal req/res fakes — the wrapper only touches `req.method`, `req.url`,
+// `req.headers`, the data/end/error events, and the `writeHead`/`end` writer
+// surface. A small fake covers it faithfully without a supertest devDep.
 // ---------------------------------------------------------------------------
 
 interface FakeRes {
@@ -49,44 +50,35 @@ function makeRes(): FakeRes {
 }
 
 function makeReq(opts: {
-  headers?: Record<string, string>;
+  method?: string;
   url?: string;
-  bodyChunks?: Buffer[];
+  headers?: Record<string, string>;
+  body?: string;
   emitError?: Error;
 }): IncomingMessage {
   const req = new EventEmitter() as IncomingMessage & EventEmitter;
+  req.method = opts.method ?? 'POST';
+  req.url = opts.url ?? '/internal/test';
   req.headers = opts.headers ?? {};
-  req.url = opts.url ?? '/test';
-  // The wrapper reads body via the data/end events. Schedule them on the next
-  // tick so the wrapper has time to attach listeners.
   setImmediate(() => {
     if (opts.emitError) {
       req.emit('error', opts.emitError);
       return;
     }
-    for (const chunk of opts.bodyChunks ?? []) {
-      req.emit('data', chunk);
-    }
+    if (opts.body) req.emit('data', Buffer.from(opts.body));
     req.emit('end');
   });
   return req;
 }
 
 function makeLogger() {
-  return {
-    warn: jest.fn(),
-    error: jest.fn(),
-    info: jest.fn(),
-  };
+  return { warn: jest.fn(), error: jest.fn(), info: jest.fn(), debug: jest.fn() };
 }
 
 function parseBody(res: FakeRes): unknown {
-  if (!res.body) return null;
-  return JSON.parse(res.body);
+  return res.body ? JSON.parse(res.body) : null;
 }
 
-// Polls until res.ended is true. Wrapper's pipeline is async (body read +
-// JSON parse), so tests need a short await loop. Cap at 50 ticks.
 async function waitForEnd(res: FakeRes): Promise<void> {
   for (let i = 0; i < 50; i++) {
     if (res.ended) return;
@@ -95,342 +87,507 @@ async function waitForEnd(res: FakeRes): Promise<void> {
   throw new Error('response never ended');
 }
 
-const SECRET = 'shhhh-this-is-not-the-real-secret';
+const SECRET = 'test-secret-that-is-at-least-32-bytes-long';
+const OTHER_SECRET = 'another-secret-also-at-least-32-bytes-long!';
 const SERVICE = 'orchestrator';
+const AUDIENCE = 'realtime-gateway';
+const HDR = SERVICE_AUTH_HEADER.toLowerCase();
+
+function sign(
+  method: string,
+  target: string,
+  body = '',
+  opts: { secret?: string; serviceId?: string; audience?: string } = {},
+): string {
+  return signServiceRequest(
+    { method, target, body },
+    {
+      secret: opts.secret ?? SECRET,
+      serviceId: opts.serviceId ?? SERVICE,
+      audience: opts.audience ?? AUDIENCE,
+    },
+  );
+}
+
+async function run(
+  gate: (req: IncomingMessage, res: ServerResponse) => void,
+  reqOpts: Parameters<typeof makeReq>[0],
+): Promise<FakeRes> {
+  const res = makeRes();
+  gate(makeReq(reqOpts), res as unknown as ServerResponse);
+  await waitForEnd(res);
+  return res;
+}
+
+function okHandler() {
+  return jest.fn((_req: unknown, res: ServerResponse) => {
+    res.writeHead(200);
+    res.end('ok');
+  });
+}
+
+beforeEach(() => {
+  gateInternal.resetForTests();
+});
 
 // ---------------------------------------------------------------------------
-// Happy path
+// The acceptance checks from fix package 13
+// ---------------------------------------------------------------------------
+
+describe('requireServiceAuthRawHttp — request binding (package 13)', () => {
+  it('a captured header replayed against a different path is refused', async () => {
+    const body = JSON.stringify({ channel: 'a' });
+    const header = sign('POST', '/internal/publish', body);
+    const handler = okHandler();
+    const gate = requireServiceAuthRawHttp(handler, { secret: SECRET, audience: AUDIENCE });
+
+    const res = await run(gate, {
+      method: 'POST',
+      url: '/internal/postmortem',
+      headers: { [HDR]: header, 'content-type': 'application/json' },
+      body,
+    });
+
+    expect(handler).not.toHaveBeenCalled();
+    expect(res.statusCode).toBe(401);
+    expect(parseBody(res)).toEqual({ error: 'SERVICE_AUTH_INVALID' });
+  });
+
+  it('a header replayed with a different method, query or audience is refused', async () => {
+    const handler = okHandler();
+    const gate = requireServiceAuthRawHttp(handler, { secret: SECRET, audience: AUDIENCE });
+
+    const wrongMethod = await run(gate, {
+      method: 'DELETE', url: '/internal/x', headers: { [HDR]: sign('POST', '/internal/x') },
+    });
+    const wrongQuery = await run(gate, {
+      method: 'GET', url: '/internal/x?all=1', headers: { [HDR]: sign('GET', '/internal/x') },
+    });
+    const wrongAudience = await run(gate, {
+      method: 'GET', url: '/internal/x',
+      headers: { [HDR]: sign('GET', '/internal/x', '', { audience: 'message-queue' }) },
+    });
+
+    for (const res of [wrongMethod, wrongQuery, wrongAudience]) {
+      expect(res.statusCode).toBe(401);
+    }
+    expect(handler).not.toHaveBeenCalled();
+  });
+
+  it('the same request replayed within the window on POST is refused', async () => {
+    const body = JSON.stringify({ n: 1 });
+    const header = sign('POST', '/internal/notify', body);
+    const handler = okHandler();
+    const gate = requireServiceAuthRawHttp(handler, { secret: SECRET, audience: AUDIENCE });
+    const reqOpts = { method: 'POST', url: '/internal/notify', headers: { [HDR]: header }, body };
+
+    const first = await run(gate, reqOpts);
+    const second = await run(gate, reqOpts);
+
+    expect(first.statusCode).toBe(200);
+    expect(second.statusCode).toBe(401);
+    expect(parseBody(second)).toEqual({ error: 'SERVICE_AUTH_INVALID' });
+    expect(handler).toHaveBeenCalledTimes(1);
+  });
+
+  it('the replay cache is process-wide, so a gate built per request still refuses the replay', async () => {
+    const header = sign('POST', '/internal/notify', '');
+    const handler = okHandler();
+    const reqOpts = { method: 'POST', url: '/internal/notify', headers: { [HDR]: header } };
+
+    const first = await run(requireServiceAuthRawHttp(handler, { secret: SECRET, audience: AUDIENCE }), reqOpts);
+    const second = await run(requireServiceAuthRawHttp(handler, { secret: SECRET, audience: AUDIENCE }), reqOpts);
+
+    expect(first.statusCode).toBe(200);
+    expect(second.statusCode).toBe(401);
+  });
+
+  it('a repeated GET is not treated as a replay', async () => {
+    const header = sign('GET', '/internal/capabilities');
+    const handler = okHandler();
+    const gate = requireServiceAuthRawHttp(handler, { secret: SECRET, audience: AUDIENCE });
+    const reqOpts = { method: 'GET', url: '/internal/capabilities', headers: { [HDR]: header } };
+
+    expect((await run(gate, reqOpts)).statusCode).toBe(200);
+    expect((await run(gate, reqOpts)).statusCode).toBe(200);
+  });
+
+  it('replayWindowSec: 0 turns the nonce cache off', async () => {
+    const header = sign('POST', '/internal/notify');
+    const handler = okHandler();
+    const gate = requireServiceAuthRawHttp(handler, {
+      secret: SECRET, audience: AUDIENCE, replayWindowSec: 0,
+    });
+    const reqOpts = { method: 'POST', url: '/internal/notify', headers: { [HDR]: header } };
+
+    expect((await run(gate, reqOpts)).statusCode).toBe(200);
+    expect((await run(gate, reqOpts)).statusCode).toBe(200);
+  });
+
+  it('a 10-byte secret is rejected at configuration', () => {
+    expect(() => requireServiceAuthRawHttp(okHandler(), { secret: '0123456789', audience: AUDIENCE }))
+      .toThrow(/at least 32 bytes/);
+    expect(() => requireServiceAuthRawHttp(okHandler(), { secret: [SECRET, '0123456789'], audience: AUDIENCE }))
+      .toThrow(/at least 32 bytes/);
+    expect(() => requireServiceAuthRawHttp(okHandler(), {
+      serviceSecrets: { orchestrator: '0123456789' }, audience: AUDIENCE,
+    })).toThrow(/at least 32 bytes/);
+  });
+
+  it('the configuration error never echoes the secret', () => {
+    expect(() => requireServiceAuthRawHttp(okHandler(), { secret: 'tiny-secret', audience: AUDIENCE }))
+      .toThrow(expect.objectContaining({ message: expect.not.stringContaining('tiny-secret') }));
+  });
+
+  it('a secret without an audience is rejected at configuration', () => {
+    expect(() => requireServiceAuthRawHttp(okHandler(), { secret: SECRET }))
+      .toThrow(/audience is required/);
+  });
+
+  it('a legacy body-only envelope passes only with the flag', async () => {
+    const body = JSON.stringify({ hello: 'world' });
+    const legacyHeader = signEnvelope(body, { secret: SECRET, serviceId: SERVICE });
+    const reqOpts = {
+      method: 'POST', url: '/internal/legacy',
+      headers: { [HDR]: legacyHeader, 'content-type': 'application/json' }, body,
+    };
+
+    const strictHandler = okHandler();
+    const strict = await run(
+      requireServiceAuthRawHttp(strictHandler, { secret: SECRET, audience: AUDIENCE }),
+      reqOpts,
+    );
+    expect(strict.statusCode).toBe(401);
+    expect(strictHandler).not.toHaveBeenCalled();
+
+    gateInternal.resetForTests();
+    const logger = makeLogger();
+    const legacyHandler = okHandler();
+    const legacy = await run(
+      requireServiceAuthRawHttp(legacyHandler, {
+        secret: SECRET, audience: AUDIENCE, legacyBodyOnly: true, logger,
+      }),
+      reqOpts,
+    );
+    expect(legacy.statusCode).toBe(200);
+    expect(legacyHandler).toHaveBeenCalledTimes(1);
+    const ctx = (legacyHandler.mock.calls[0][0] as unknown as { serviceContext: Record<string, unknown> }).serviceContext;
+    expect(ctx.binding).toBe('legacy-body');
+    expect(ctx.body).toEqual({ hello: 'world' });
+  });
+
+  it('the legacy deprecation line is logged once per process per service', async () => {
+    const logger = makeLogger();
+    const gate = requireServiceAuthRawHttp(okHandler(), {
+      secret: SECRET, audience: AUDIENCE, legacyBodyOnly: true, logger,
+    });
+    // GETs so the replay cache does not interfere.
+    for (let i = 0; i < 3; i++) {
+      const res = await run(gate, {
+        method: 'GET', url: '/internal/legacy',
+        headers: { [HDR]: signEnvelope('', { secret: SECRET, serviceId: SERVICE }) },
+      });
+      expect(res.statusCode).toBe(200);
+    }
+    const deprecations = logger.warn.mock.calls.filter((c) => /deprecated/i.test(String(c[0])));
+    expect(deprecations).toHaveLength(1);
+    expect(deprecations[0][1]).toEqual(expect.objectContaining({ service: SERVICE }));
+  });
+
+  it('a legacy envelope is still subject to the replay cache on POST', async () => {
+    const legacyHeader = signEnvelope('', { secret: SECRET, serviceId: SERVICE });
+    const gate = requireServiceAuthRawHttp(okHandler(), {
+      secret: SECRET, audience: AUDIENCE, legacyBodyOnly: true, logger: makeLogger(),
+    });
+    const reqOpts = { method: 'POST', url: '/internal/a', headers: { [HDR]: legacyHeader } };
+    expect((await run(gate, reqOpts)).statusCode).toBe(200);
+    expect((await run(gate, reqOpts)).statusCode).toBe(401);
+  });
+});
+
+// ---------------------------------------------------------------------------
+// Unconfigured posture: fail closed regardless of NODE_ENV
+// ---------------------------------------------------------------------------
+
+describe('requireServiceAuthRawHttp — posture: no secret configured', () => {
+  it('no secret with NODE_ENV unset is 503', async () => {
+    const handler = jest.fn();
+    const gate = requireServiceAuthRawHttp(handler, { nodeEnv: undefined, disabled: false });
+    const res = await run(gate, {});
+    expect(handler).not.toHaveBeenCalled();
+    expect(res.statusCode).toBe(503);
+    expect(parseBody(res)).toEqual(expect.objectContaining({ code: 'AUTH_NOT_CONFIGURED' }));
+  });
+
+  it('no secret with NODE_ENV=development is still 503', async () => {
+    const handler = jest.fn();
+    const res = await run(requireServiceAuthRawHttp(handler, { nodeEnv: 'development', disabled: false }), {});
+    expect(res.statusCode).toBe(503);
+    expect(handler).not.toHaveBeenCalled();
+  });
+
+  it('whitespace-only secret is treated as unset → 503', async () => {
+    const res = await run(requireServiceAuthRawHttp(jest.fn(), { secret: '   ', disabled: false }), {});
+    expect(res.statusCode).toBe(503);
+  });
+
+  it('reads SERVICE_AUTH_DISABLED from the environment when the option is omitted', async () => {
+    const prev = process.env.SERVICE_AUTH_DISABLED;
+    try {
+      delete process.env.SERVICE_AUTH_DISABLED;
+      expect((await run(requireServiceAuthRawHttp(okHandler(), { nodeEnv: 'test' }), {})).statusCode).toBe(503);
+      process.env.SERVICE_AUTH_DISABLED = '1';
+      expect((await run(requireServiceAuthRawHttp(okHandler(), { nodeEnv: 'test' }), {})).statusCode).toBe(503);
+      process.env.SERVICE_AUTH_DISABLED = 'true';
+      expect((await run(requireServiceAuthRawHttp(okHandler(), { nodeEnv: 'test' }), {})).statusCode).toBe(200);
+    } finally {
+      if (prev === undefined) delete process.env.SERVICE_AUTH_DISABLED;
+      else process.env.SERVICE_AUTH_DISABLED = prev;
+    }
+  });
+
+  it('SERVICE_AUTH_DISABLED=true with no secret passes through with a warning', async () => {
+    const logger = makeLogger();
+    const handler = okHandler();
+    const res = await run(
+      requireServiceAuthRawHttp(handler, { disabled: true, nodeEnv: 'development', logger }),
+      { url: '/internal/postmortem' },
+    );
+    expect(res.statusCode).toBe(200);
+    expect(handler).toHaveBeenCalledTimes(1);
+    expect(logger.warn.mock.calls[0][0]).toMatch(/SERVICE_AUTH_DISABLED/);
+  });
+
+  it('SERVICE_AUTH_DISABLED=true is refused when NODE_ENV=production', async () => {
+    const handler = jest.fn();
+    const res = await run(requireServiceAuthRawHttp(handler, { disabled: true, nodeEnv: 'production' }), {});
+    expect(res.statusCode).toBe(503);
+    expect(handler).not.toHaveBeenCalled();
+  });
+
+  it('SERVICE_AUTH_DISABLED=true does not bypass a configured secret', async () => {
+    const handler = jest.fn();
+    const res = await run(
+      requireServiceAuthRawHttp(handler, { secret: SECRET, audience: AUDIENCE, disabled: true }),
+      { method: 'GET' },
+    );
+    expect(res.statusCode).toBe(401);
+    expect(handler).not.toHaveBeenCalled();
+  });
+});
+
+// ---------------------------------------------------------------------------
+// Happy path and context
 // ---------------------------------------------------------------------------
 
 describe('requireServiceAuthRawHttp — happy path', () => {
-  it('valid envelope → calls handler with req.serviceContext attached', async () => {
+  it('valid request-bound header → handler called with serviceContext', async () => {
     const payload = { hello: 'world' };
-    const bodyStr = JSON.stringify(payload);
-    const header = signEnvelope(bodyStr, { secret: SECRET, serviceId: SERVICE });
-
-    const handler = jest.fn((req, res) => {
-      res.writeHead(200);
-      res.end('ok');
-    });
-    const middleware = requireServiceAuthRawHttp(handler, {
-      secret: SECRET,
-      allowedServices: [SERVICE],
-      nodeEnv: 'production',
+    const body = JSON.stringify(payload);
+    const handler = okHandler();
+    const gate = requireServiceAuthRawHttp(handler, { secret: SECRET, audience: AUDIENCE });
+    const res = await run(gate, {
+      method: 'POST', url: '/internal/x?y=1',
+      headers: { [HDR]: sign('POST', '/internal/x?y=1', body), 'content-type': 'application/json' },
+      body,
     });
 
-    const req = makeReq({
-      headers: {
-        [SERVICE_AUTH_HEADER.toLowerCase()]: header,
-        'content-type': 'application/json',
-      },
-      bodyChunks: [Buffer.from(bodyStr)],
-    });
-    const res = makeRes();
-    middleware(req, res as unknown as ServerResponse);
-    await waitForEnd(res);
+    expect(res.statusCode).toBe(200);
+    const ctx = (handler.mock.calls[0][0] as unknown as { serviceContext: Record<string, unknown> }).serviceContext;
+    expect(ctx.service).toBe(SERVICE);
+    expect(typeof ctx.signedAt).toBe('number');
+    expect(ctx.body).toEqual(payload);
+    expect(ctx.binding).toBe('request');
+  });
 
-    expect(handler).toHaveBeenCalledTimes(1);
-    const passedReq = handler.mock.calls[0][0];
-    expect(passedReq.serviceContext.service).toBe(SERVICE);
-    expect(typeof passedReq.serviceContext.signedAt).toBe('number');
-    expect(passedReq.serviceContext.body).toEqual(payload);
+  it('non-JSON content-type → serviceContext.body undefined', async () => {
+    const body = 'raw-octet-payload';
+    const handler = okHandler();
+    const gate = requireServiceAuthRawHttp(handler, { secret: SECRET, audience: AUDIENCE });
+    await run(gate, {
+      method: 'PUT', url: '/internal/raw',
+      headers: { [HDR]: sign('PUT', '/internal/raw', body), 'content-type': 'application/octet-stream' },
+      body,
+    });
+    const ctx = (handler.mock.calls[0][0] as unknown as { serviceContext: Record<string, unknown> }).serviceContext;
+    expect(ctx.body).toBeUndefined();
+  });
+
+  it('accepts a rotated secret array', async () => {
+    const handler = okHandler();
+    const gate = requireServiceAuthRawHttp(handler, { secret: [OTHER_SECRET, SECRET], audience: AUDIENCE });
+    const res = await run(gate, { method: 'GET', url: '/i', headers: { [HDR]: sign('GET', '/i') } });
     expect(res.statusCode).toBe(200);
   });
 
-  it('non-JSON content-type → handler still invoked; serviceContext.body left undefined', async () => {
-    const bodyStr = 'raw-octet-payload-not-json';
-    const header = signEnvelope(bodyStr, { secret: SECRET, serviceId: SERVICE });
-
-    const handler = jest.fn((_req, res) => {
-      res.writeHead(204);
-      res.end();
-    });
-    const middleware = requireServiceAuthRawHttp(handler, {
-      secret: SECRET,
-      allowedServices: [SERVICE],
-    });
-
-    const req = makeReq({
-      headers: {
-        [SERVICE_AUTH_HEADER.toLowerCase()]: header,
-        'content-type': 'application/octet-stream',
-      },
-      bodyChunks: [Buffer.from(bodyStr)],
-    });
+  it('duplicate X-Service-Auth headers (array) — uses the first value', async () => {
+    const handler = okHandler();
+    const gate = requireServiceAuthRawHttp(handler, { secret: SECRET, audience: AUDIENCE });
+    const req = makeReq({ method: 'GET', url: '/i' });
+    (req.headers as unknown as Record<string, string[]>)[HDR] = [sign('GET', '/i'), 'v1.attacker.123.AAAA'];
     const res = makeRes();
-    middleware(req, res as unknown as ServerResponse);
+    gate(req, res as unknown as ServerResponse);
     await waitForEnd(res);
-
-    expect(handler).toHaveBeenCalledTimes(1);
-    const passedReq = handler.mock.calls[0][0];
-    expect(passedReq.serviceContext.service).toBe(SERVICE);
-    expect(passedReq.serviceContext.body).toBeUndefined();
-    expect(res.statusCode).toBe(204);
-  });
-
-  it('allowedServices defaults to ["orchestrator","oncall-cli"] when omitted (gateway parity)', async () => {
-    const bodyStr = '';
-    const header = signEnvelope(bodyStr, { secret: SECRET, serviceId: 'oncall-cli' });
-
-    const handler = jest.fn((_req, res) => {
-      res.writeHead(200);
-      res.end();
-    });
-    const middleware = requireServiceAuthRawHttp(handler, { secret: SECRET });
-
-    const req = makeReq({
-      headers: { [SERVICE_AUTH_HEADER.toLowerCase()]: header },
-      bodyChunks: [],
-    });
-    const res = makeRes();
-    middleware(req, res as unknown as ServerResponse);
-    await waitForEnd(res);
-
-    expect(handler).toHaveBeenCalledTimes(1);
-    expect(res.statusCode).toBe(200);
-  });
-});
-
-// ---------------------------------------------------------------------------
-// Posture matrix — unconfigured (no secret)
-// ---------------------------------------------------------------------------
-
-describe('requireServiceAuthRawHttp — posture: secret unset', () => {
-  it('dev (no secret) → pass through with warn log; handler called', async () => {
-    const logger = makeLogger();
-    const handler = jest.fn((_req, res) => {
-      res.writeHead(200);
-      res.end('dev-ok');
-    });
-    const middleware = requireServiceAuthRawHttp(handler, {
-      logger,
-      nodeEnv: 'development',
-    });
-
-    const req = makeReq({ url: '/internal/postmortem' });
-    const res = makeRes();
-    middleware(req, res as unknown as ServerResponse);
-    await waitForEnd(res);
-
-    expect(handler).toHaveBeenCalledTimes(1);
-    expect(res.statusCode).toBe(200);
-    expect(logger.warn).toHaveBeenCalledTimes(1);
-    expect(logger.warn.mock.calls[0][0]).toMatch(/SERVICE_AUTH_SECRET unset/);
-  });
-
-  it('prod (no secret) → 503 AUTH_NOT_CONFIGURED; handler NOT called', async () => {
-    const handler = jest.fn();
-    const middleware = requireServiceAuthRawHttp(handler, {
-      nodeEnv: 'production',
-    });
-
-    const req = makeReq({});
-    const res = makeRes();
-    middleware(req, res as unknown as ServerResponse);
-    await waitForEnd(res);
-
-    expect(handler).not.toHaveBeenCalled();
-    expect(res.statusCode).toBe(503);
-    expect(parseBody(res)).toEqual({
-      error: 'service_unavailable',
-      code: 'AUTH_NOT_CONFIGURED',
-      message: 'SERVICE_AUTH_SECRET unset in production',
-    });
-  });
-
-  it('whitespace-only secret in prod treated as unset → 503', async () => {
-    const handler = jest.fn();
-    const middleware = requireServiceAuthRawHttp(handler, {
-      secret: '   ',
-      nodeEnv: 'production',
-    });
-
-    const req = makeReq({});
-    const res = makeRes();
-    middleware(req, res as unknown as ServerResponse);
-    await waitForEnd(res);
-
-    expect(handler).not.toHaveBeenCalled();
-    expect(res.statusCode).toBe(503);
-  });
-});
-
-// ---------------------------------------------------------------------------
-// Failure: bad envelope, missing header
-// ---------------------------------------------------------------------------
-
-describe('requireServiceAuthRawHttp — verification failures', () => {
-  it('missing X-Service-Auth header → 401 reason=missing-header', async () => {
-    const handler = jest.fn();
-    const middleware = requireServiceAuthRawHttp(handler, {
-      secret: SECRET,
-      allowedServices: [SERVICE],
-    });
-
-    const req = makeReq({});
-    const res = makeRes();
-    middleware(req, res as unknown as ServerResponse);
-    await waitForEnd(res);
-
-    expect(handler).not.toHaveBeenCalled();
-    expect(res.statusCode).toBe(401);
-    expect(parseBody(res)).toEqual({
-      error: 'unauthorized',
-      code: 'AUTH_FAILED',
-      reason: 'missing-header',
-    });
-  });
-
-  it('signature mismatch (tampered body) → 401 reason=bad-signature; warn logged', async () => {
-    const signedBody = JSON.stringify({ amount: 100 });
-    const header = signEnvelope(signedBody, { secret: SECRET, serviceId: SERVICE });
-    // Receiver gets a different body than what was signed.
-    const tamperedBody = JSON.stringify({ amount: 9999 });
-
-    const logger = makeLogger();
-    const handler = jest.fn();
-    const middleware = requireServiceAuthRawHttp(handler, {
-      secret: SECRET,
-      allowedServices: [SERVICE],
-      logger,
-    });
-
-    const req = makeReq({
-      headers: {
-        [SERVICE_AUTH_HEADER.toLowerCase()]: header,
-        'content-type': 'application/json',
-      },
-      bodyChunks: [Buffer.from(tamperedBody)],
-    });
-    const res = makeRes();
-    middleware(req, res as unknown as ServerResponse);
-    await waitForEnd(res);
-
-    expect(handler).not.toHaveBeenCalled();
-    expect(res.statusCode).toBe(401);
-    expect(parseBody(res)).toEqual({
-      error: 'unauthorized',
-      code: 'AUTH_FAILED',
-      reason: 'bad-signature',
-    });
-    expect(logger.warn).toHaveBeenCalled();
-  });
-
-  it('service not in allowedServices → 401 reason=unknown-service', async () => {
-    const bodyStr = '';
-    const header = signEnvelope(bodyStr, { secret: SECRET, serviceId: 'rogue-service' });
-
-    const handler = jest.fn();
-    const middleware = requireServiceAuthRawHttp(handler, {
-      secret: SECRET,
-      allowedServices: ['orchestrator'],
-    });
-
-    const req = makeReq({
-      headers: { [SERVICE_AUTH_HEADER.toLowerCase()]: header },
-      bodyChunks: [],
-    });
-    const res = makeRes();
-    middleware(req, res as unknown as ServerResponse);
-    await waitForEnd(res);
-
-    expect(handler).not.toHaveBeenCalled();
-    expect(res.statusCode).toBe(401);
-    expect((parseBody(res) as { reason: string }).reason).toBe('unknown-service');
-  });
-
-  it('allowedServices filter — allowed service passes', async () => {
-    const bodyStr = '';
-    const header = signEnvelope(bodyStr, { secret: SECRET, serviceId: 'platform-api' });
-
-    const handler = jest.fn((_req, res) => {
-      res.writeHead(200);
-      res.end();
-    });
-    const middleware = requireServiceAuthRawHttp(handler, {
-      secret: SECRET,
-      allowedServices: ['platform-api', 'orchestrator'],
-    });
-
-    const req = makeReq({
-      headers: { [SERVICE_AUTH_HEADER.toLowerCase()]: header },
-      bodyChunks: [],
-    });
-    const res = makeRes();
-    middleware(req, res as unknown as ServerResponse);
-    await waitForEnd(res);
-
-    expect(handler).toHaveBeenCalledTimes(1);
-    expect(res.statusCode).toBe(200);
-  });
-
-  it('duplicate X-Service-Auth headers (array) — uses first value', async () => {
-    const bodyStr = '';
-    const validHeader = signEnvelope(bodyStr, { secret: SECRET, serviceId: SERVICE });
-
-    const handler = jest.fn((_req, res) => {
-      res.writeHead(200);
-      res.end();
-    });
-    const middleware = requireServiceAuthRawHttp(handler, {
-      secret: SECRET,
-      allowedServices: [SERVICE],
-    });
-
-    // Node represents duplicate headers as `string[]`; the wrapper must pick
-    // the first and verify against that, matching gateway behavior.
-    const req = makeReq({
-      headers: {},
-      bodyChunks: [],
-    });
-    // Manually set array-shaped header (makeReq's Record<string,string> won't).
-    (req.headers as unknown as Record<string, string[]>)[
-      SERVICE_AUTH_HEADER.toLowerCase()
-    ] = [validHeader, 'v1.attacker.123.AAAA'];
-
-    const res = makeRes();
-    middleware(req, res as unknown as ServerResponse);
-    await waitForEnd(res);
-
     expect(handler).toHaveBeenCalledTimes(1);
   });
 });
 
 // ---------------------------------------------------------------------------
-// Body read failure
+// Allow-list and per-service secrets
 // ---------------------------------------------------------------------------
 
-describe('requireServiceAuthRawHttp — body read failure', () => {
-  it('stream error during body read → 400 BODY_READ_FAILED; handler not called', async () => {
+describe('requireServiceAuthRawHttp — services', () => {
+  it('oncall-cli is no longer allowed by default', async () => {
+    const handler = jest.fn();
+    const gate = requireServiceAuthRawHttp(handler, { secret: SECRET, audience: AUDIENCE });
+    const res = await run(gate, {
+      method: 'GET', url: '/i', headers: { [HDR]: sign('GET', '/i', '', { serviceId: 'oncall-cli' }) },
+    });
+    expect(res.statusCode).toBe(401);
+    expect(handler).not.toHaveBeenCalled();
+  });
+
+  it('oncall-cli passes when listed explicitly in allowedServices', async () => {
+    const handler = okHandler();
+    const gate = requireServiceAuthRawHttp(handler, {
+      secret: SECRET, audience: AUDIENCE, allowedServices: ['orchestrator', 'oncall-cli'],
+    });
+    const res = await run(gate, {
+      method: 'GET', url: '/i', headers: { [HDR]: sign('GET', '/i', '', { serviceId: 'oncall-cli' }) },
+    });
+    expect(res.statusCode).toBe(200);
+  });
+
+  it('per-service secret: the claimed service must sign with its own secret', async () => {
+    const handler = okHandler();
+    const gate = requireServiceAuthRawHttp(handler, {
+      secret: SECRET,
+      serviceSecrets: { 'platform-api': OTHER_SECRET },
+      allowedServices: ['orchestrator', 'platform-api'],
+      audience: AUDIENCE,
+    });
+
+    // platform-api signing with the shared secret is refused...
+    const shared = await run(gate, {
+      method: 'GET', url: '/i', headers: { [HDR]: sign('GET', '/i', '', { serviceId: 'platform-api' }) },
+    });
+    // ...and orchestrator cannot borrow platform-api's secret...
+    const borrowed = await run(gate, {
+      method: 'GET', url: '/i', headers: { [HDR]: sign('GET', '/i', '', { secret: OTHER_SECRET }) },
+    });
+    // ...while each service with its own secret passes.
+    const own = await run(gate, {
+      method: 'GET', url: '/i',
+      headers: { [HDR]: sign('GET', '/i', '', { serviceId: 'platform-api', secret: OTHER_SECRET }) },
+    });
+    const orchestrator = await run(gate, {
+      method: 'GET', url: '/i', headers: { [HDR]: sign('GET', '/i') },
+    });
+
+    expect(shared.statusCode).toBe(401);
+    expect(borrowed.statusCode).toBe(401);
+    expect(own.statusCode).toBe(200);
+    expect(orchestrator.statusCode).toBe(200);
+  });
+
+  it('per-service secrets alone configure the gate; their keys form the default allow-list', async () => {
+    const handler = okHandler();
+    const gate = requireServiceAuthRawHttp(handler, {
+      serviceSecrets: { 'orgiq-middleware': [OTHER_SECRET, SECRET] },
+      audience: AUDIENCE,
+    });
+    const ok = await run(gate, {
+      method: 'GET', url: '/i', headers: { [HDR]: sign('GET', '/i', '', { serviceId: 'orgiq-middleware' }) },
+    });
+    const orchestrator = await run(gate, {
+      method: 'GET', url: '/i', headers: { [HDR]: sign('GET', '/i') },
+    });
+    expect(ok.statusCode).toBe(200);
+    expect(orchestrator.statusCode).toBe(401);
+  });
+});
+
+// ---------------------------------------------------------------------------
+// Failure responses
+// ---------------------------------------------------------------------------
+
+describe('requireServiceAuthRawHttp — failures', () => {
+  it('missing header → generic 401', async () => {
+    const res = await run(requireServiceAuthRawHttp(jest.fn(), { secret: SECRET, audience: AUDIENCE }), {});
+    expect(res.statusCode).toBe(401);
+    expect(parseBody(res)).toEqual({ error: 'SERVICE_AUTH_INVALID' });
+  });
+
+  it('tampered body → generic 401; the reason goes to debug only', async () => {
+    const header = sign('POST', '/i', JSON.stringify({ amount: 100 }));
     const logger = makeLogger();
     const handler = jest.fn();
-    const middleware = requireServiceAuthRawHttp(handler, {
-      secret: SECRET,
-      allowedServices: [SERVICE],
-      logger,
-    });
+    const res = await run(
+      requireServiceAuthRawHttp(handler, { secret: SECRET, audience: AUDIENCE, logger }),
+      { method: 'POST', url: '/i', headers: { [HDR]: header }, body: JSON.stringify({ amount: 9999 }) },
+    );
+    expect(res.statusCode).toBe(401);
+    expect(parseBody(res)).toEqual({ error: 'SERVICE_AUTH_INVALID' });
+    expect(res.body).not.toMatch(/bad-signature/);
+    expect(logger.debug).toHaveBeenCalledWith(
+      expect.stringMatching(/verification failed/),
+      expect.objectContaining({ reason: 'bad-signature' }),
+    );
+    expect(logger.warn).not.toHaveBeenCalled();
+  });
 
-    const req = makeReq({
-      headers: {
-        // Need a non-empty header to get past the missing-header gate.
-        [SERVICE_AUTH_HEADER.toLowerCase()]: 'v1.orchestrator.1.AAAA',
-      },
-      emitError: new Error('socket hang up'),
-    });
-    const res = makeRes();
-    middleware(req, res as unknown as ServerResponse);
-    await waitForEnd(res);
+  it('unknown service → the same generic 401 as a bad signature', async () => {
+    const logger = makeLogger();
+    const res = await run(
+      requireServiceAuthRawHttp(jest.fn(), { secret: SECRET, audience: AUDIENCE, logger }),
+      { method: 'GET', url: '/i', headers: { [HDR]: sign('GET', '/i', '', { serviceId: 'rogue' }) } },
+    );
+    expect(parseBody(res)).toEqual({ error: 'SERVICE_AUTH_INVALID' });
+    expect(logger.debug).toHaveBeenCalledWith(
+      expect.anything(), expect.objectContaining({ reason: 'unknown-service' }),
+    );
+  });
 
+  it('the body cap applies before verification → 413, handler not called', async () => {
+    const handler = jest.fn();
+    const res = await run(
+      requireServiceAuthRawHttp(handler, { secret: SECRET, audience: AUDIENCE, maxBytes: 16 }),
+      { method: 'POST', url: '/i', headers: { [HDR]: 'v1.orchestrator.1.AAAA' }, body: 'x'.repeat(64) },
+    );
+    expect(res.statusCode).toBe(413);
+    expect(handler).not.toHaveBeenCalled();
+  });
+
+  it('an injected readBody is held to the same cap', async () => {
+    const handler = jest.fn();
+    const res = await run(
+      requireServiceAuthRawHttp(handler, {
+        secret: SECRET, audience: AUDIENCE, maxBytes: 16, readBody: async () => 'y'.repeat(64),
+      }),
+      { method: 'POST', url: '/i', headers: { [HDR]: 'v1.orchestrator.1.AAAA' } },
+    );
+    expect(res.statusCode).toBe(413);
+    expect(handler).not.toHaveBeenCalled();
+  });
+
+  it('stream error during body read → 400 BODY_READ_FAILED', async () => {
+    const logger = makeLogger();
+    const handler = jest.fn();
+    const res = await run(
+      requireServiceAuthRawHttp(handler, { secret: SECRET, audience: AUDIENCE, logger }),
+      { headers: { [HDR]: 'v1.orchestrator.1.AAAA' }, emitError: new Error('socket hang up') },
+    );
     expect(handler).not.toHaveBeenCalled();
     expect(res.statusCode).toBe(400);
-    expect(parseBody(res)).toEqual({
-      error: 'bad_request',
-      code: 'BODY_READ_FAILED',
-    });
-    expect(logger.warn).toHaveBeenCalledWith(
-      expect.stringMatching(/failed to read request body/),
-      expect.objectContaining({ error: 'socket hang up' }),
+    expect(parseBody(res)).toEqual({ error: 'bad_request', code: 'BODY_READ_FAILED' });
+  });
+
+  it('an absolute-form request target is refused as malformed', async () => {
+    const res = await run(
+      requireServiceAuthRawHttp(jest.fn(), { secret: SECRET, audience: AUDIENCE }),
+      { method: 'GET', url: 'http://evil.example/i', headers: { [HDR]: sign('GET', '/i') } },
     );
+    expect(res.statusCode).toBe(401);
   });
 });
 
@@ -439,32 +596,15 @@ describe('requireServiceAuthRawHttp — body read failure', () => {
 // ---------------------------------------------------------------------------
 
 describe('requireServiceAuthRawHttp — handler error propagation', () => {
-  it('handler throw → wrapper writes a 500 + logs via logger.error (response never left hanging)', async () => {
-    const payload = '';
-    const header = signEnvelope(payload, { secret: SECRET, serviceId: SERVICE });
-
-    // Wrapper's contract: bare http.createServer callers have no Express-style
-    // error path, so a handler throw must NOT leak as an unhandled rejection
-    // (would hang the socket until idle-timeout). We catch + write 500.
+  it('handler throw → 500 + logger.error', async () => {
     const logger = makeLogger();
     const handler = jest.fn(() => {
       throw new Error('handler exploded');
     });
-    const middleware = requireServiceAuthRawHttp(handler, {
-      secret: SECRET,
-      allowedServices: [SERVICE],
-      logger,
-    });
-
-    const req = makeReq({
-      headers: { [SERVICE_AUTH_HEADER.toLowerCase()]: header },
-      bodyChunks: [],
-    });
-    const res = makeRes();
-    middleware(req, res as unknown as ServerResponse);
-    await waitForEnd(res);
-
-    expect(handler).toHaveBeenCalledTimes(1);
+    const res = await run(
+      requireServiceAuthRawHttp(handler, { secret: SECRET, audience: AUDIENCE, logger }),
+      { method: 'GET', url: '/i', headers: { [HDR]: sign('GET', '/i') } },
+    );
     expect(res.statusCode).toBe(500);
     expect(logger.error).toHaveBeenCalledWith(
       expect.stringMatching(/gate pipeline error/),
@@ -472,45 +612,27 @@ describe('requireServiceAuthRawHttp — handler error propagation', () => {
     );
   });
 
-  it('handler throw after writing partial response → wrapper does not double-write', async () => {
-    const payload = '';
-    const header = signEnvelope(payload, { secret: SECRET, serviceId: SERVICE });
-
+  it('handler throw after writing headers → no double write', async () => {
     const logger = makeLogger();
-    const handler = jest.fn((_req, res) => {
+    const handler = jest.fn((_req: unknown, res: ServerResponse) => {
       res.writeHead(200, { 'Content-Type': 'text/plain' });
-      // Partial write commits headers — wrapper must not try to writeHead(500).
       throw new Error('mid-flight failure');
     });
-    const middleware = requireServiceAuthRawHttp(handler, {
-      secret: SECRET,
-      allowedServices: [SERVICE],
-      logger,
-    });
-
-    const req = makeReq({
-      headers: { [SERVICE_AUTH_HEADER.toLowerCase()]: header },
-      bodyChunks: [],
-    });
-    const res = makeRes();
-    middleware(req, res as unknown as ServerResponse);
-    await waitForEnd(res);
-
+    const res = await run(
+      requireServiceAuthRawHttp(handler, { secret: SECRET, audience: AUDIENCE, logger }),
+      { method: 'GET', url: '/i', headers: { [HDR]: sign('GET', '/i') } },
+    );
     expect(res.statusCode).toBe(200);
     expect(logger.error).toHaveBeenCalled();
   });
 });
-
-// ---------------------------------------------------------------------------
-// Input validation
-// ---------------------------------------------------------------------------
 
 describe('requireServiceAuthRawHttp — input validation', () => {
   it('non-function handler throws synchronously at construction', () => {
     expect(() =>
       requireServiceAuthRawHttp(
         'not a function' as unknown as Parameters<typeof requireServiceAuthRawHttp>[0],
-        { secret: SECRET },
+        { secret: SECRET, audience: AUDIENCE },
       ),
     ).toThrow(/handler must be a function/);
   });

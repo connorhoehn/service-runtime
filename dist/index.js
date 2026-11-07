@@ -33,7 +33,7 @@ var __exportStar = (this && this.__exportStar) || function(m, exports) {
     for (var p in m) if (p !== "default" && !Object.prototype.hasOwnProperty.call(exports, p)) __createBinding(exports, m, p);
 };
 Object.defineProperty(exports, "__esModule", { value: true });
-exports.JsonBodyTimeoutError = exports.JsonBodyParseError = exports.JsonBodyTooLargeError = exports.readJsonBody = exports.writeError = exports.writeJson = exports.createCorsMiddleware = exports.withRequestContextRawHttp = exports.requireServiceAuthRawHttp = exports.requireJwt = exports.createCorsMiddlewareExpress = exports.requireJwtExpress = exports.requestContextMiddleware = exports.JwtVerifyError = exports.createJwtVerifier = exports.getUserId = exports.getCorrelationId = exports.runWithRequestContext = exports.getCurrentRequestContext = exports.ConfigValidationError = exports.loadConfig = exports.trace = exports.context = exports.createTracer = exports.withSpan = exports.drainHttpServer = exports.createShutdownManager = void 0;
+exports.JsonBodyTimeoutError = exports.JsonBodyParseError = exports.JsonBodyTooLargeError = exports.readRawBody = exports.readJsonBody = exports.writeError = exports.writeJson = exports.createCorsMiddleware = exports.withRequestContextRawHttp = exports.requireServiceAuthRawHttp = exports.requireJwt = exports.createCorsMiddlewareExpress = exports.requireJwtExpress = exports.requestContextMiddleware = exports.JwtVerifyError = exports.createJwtVerifier = exports.getUserId = exports.getCorrelationId = exports.runWithRequestContext = exports.getCurrentRequestContext = exports.ConfigValidationError = exports.loadConfig = exports.trace = exports.context = exports.createTracer = exports.withSpan = exports.drainHttpServer = exports.createShutdownManager = void 0;
 __exportStar(require("./service-auth"), exports);
 __exportStar(require("./http-service-auth"), exports);
 __exportStar(require("./observability-base"), exports);
@@ -99,6 +99,7 @@ Object.defineProperty(exports, "writeError", { enumerable: true, get: function (
 /** @deprecated Import from `@connorhoehn/service-runtime/raw-http`. Legacy alias retained. */
 var read_json_body_1 = require("./http-raw/read-json-body");
 Object.defineProperty(exports, "readJsonBody", { enumerable: true, get: function () { return read_json_body_1.readJsonBody; } });
+Object.defineProperty(exports, "readRawBody", { enumerable: true, get: function () { return read_json_body_1.readRawBody; } });
 /** @deprecated Import from `@connorhoehn/service-runtime/raw-http`. Legacy alias retained. */
 var errors_1 = require("./http-raw/errors");
 Object.defineProperty(exports, "JsonBodyTooLargeError", { enumerable: true, get: function () { return errors_1.JsonBodyTooLargeError; } });

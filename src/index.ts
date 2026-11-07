@@ -115,7 +115,7 @@ export { writeJson, writeError } from './http-raw/write-json';
 /** @deprecated Import from `@connorhoehn/service-runtime/raw-http`. Legacy alias retained. */
 export type { WriteJsonOptions, WriteErrorOptions } from './http-raw/write-json';
 /** @deprecated Import from `@connorhoehn/service-runtime/raw-http`. Legacy alias retained. */
-export { readJsonBody } from './http-raw/read-json-body';
+export { readJsonBody, readRawBody } from './http-raw/read-json-body';
 /** @deprecated Import from `@connorhoehn/service-runtime/raw-http`. Legacy alias retained. */
 export type { ReadJsonBodyOptions } from './http-raw/read-json-body';
 /** @deprecated Import from `@connorhoehn/service-runtime/raw-http`. Legacy alias retained. */
