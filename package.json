@@ -58,7 +58,7 @@
     }
   },
   "dependencies": {
-    "distributed-core": "github:connorhoehn/distributed-core#eea5c874766dea15b8b1f58b969af991b289a42c",
+    "distributed-core": "github:connorhoehn/distributed-core#682b71a904b334a4fdd17fd4d40390d67934def0",
     "jsonwebtoken": "9.0.3",
     "jwks-rsa": "3.2.2"
   },

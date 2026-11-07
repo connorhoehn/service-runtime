@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.7.1 — 2026-11-07
+
+- Bump distributed-core to 0.51.1 (security releases 0.51.0/0.51.1).
+
 ## 0.7.0 — 2026-11-07
 
 **Breaking for `requireServiceAuthRawHttp`.** The raw-HTTP gate now verifies
