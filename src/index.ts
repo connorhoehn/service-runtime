@@ -45,6 +45,13 @@ export type {
   ConfigSchema,
   ConfigResult,
 } from './config/load-config';
+export {
+  INSECURE_DEV_FLAG,
+  insecureDevMode,
+  assertDevShortcutAllowed,
+  announceInsecureDevMode,
+  resetInsecureDevModeAnnouncement,
+} from './config/insecure-dev-mode';
 
 // --- Request Context (non-middleware helpers; stay on root) ---
 export {

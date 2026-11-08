@@ -33,7 +33,7 @@ var __exportStar = (this && this.__exportStar) || function(m, exports) {
     for (var p in m) if (p !== "default" && !Object.prototype.hasOwnProperty.call(exports, p)) __createBinding(exports, m, p);
 };
 Object.defineProperty(exports, "__esModule", { value: true });
-exports.JsonBodyTimeoutError = exports.JsonBodyParseError = exports.JsonBodyTooLargeError = exports.readRawBody = exports.readJsonBody = exports.writeError = exports.writeJson = exports.createCorsMiddleware = exports.withRequestContextRawHttp = exports.requireServiceAuthRawHttp = exports.requireJwt = exports.createCorsMiddlewareExpress = exports.requireJwtExpress = exports.requestContextMiddleware = exports.JwtVerifyError = exports.createJwtVerifier = exports.getUserId = exports.getCorrelationId = exports.runWithRequestContext = exports.getCurrentRequestContext = exports.ConfigValidationError = exports.loadConfig = exports.trace = exports.context = exports.createTracer = exports.withSpan = exports.drainHttpServer = exports.createShutdownManager = void 0;
+exports.JsonBodyTimeoutError = exports.JsonBodyParseError = exports.JsonBodyTooLargeError = exports.readRawBody = exports.readJsonBody = exports.writeError = exports.writeJson = exports.createCorsMiddleware = exports.withRequestContextRawHttp = exports.requireServiceAuthRawHttp = exports.requireJwt = exports.createCorsMiddlewareExpress = exports.requireJwtExpress = exports.requestContextMiddleware = exports.JwtVerifyError = exports.createJwtVerifier = exports.getUserId = exports.getCorrelationId = exports.runWithRequestContext = exports.getCurrentRequestContext = exports.resetInsecureDevModeAnnouncement = exports.announceInsecureDevMode = exports.assertDevShortcutAllowed = exports.insecureDevMode = exports.INSECURE_DEV_FLAG = exports.ConfigValidationError = exports.loadConfig = exports.trace = exports.context = exports.createTracer = exports.withSpan = exports.drainHttpServer = exports.createShutdownManager = void 0;
 __exportStar(require("./service-auth"), exports);
 __exportStar(require("./http-service-auth"), exports);
 __exportStar(require("./observability-base"), exports);
@@ -52,6 +52,12 @@ Object.defineProperty(exports, "trace", { enumerable: true, get: function () { r
 var load_config_1 = require("./config/load-config");
 Object.defineProperty(exports, "loadConfig", { enumerable: true, get: function () { return load_config_1.loadConfig; } });
 Object.defineProperty(exports, "ConfigValidationError", { enumerable: true, get: function () { return load_config_1.ConfigValidationError; } });
+var insecure_dev_mode_1 = require("./config/insecure-dev-mode");
+Object.defineProperty(exports, "INSECURE_DEV_FLAG", { enumerable: true, get: function () { return insecure_dev_mode_1.INSECURE_DEV_FLAG; } });
+Object.defineProperty(exports, "insecureDevMode", { enumerable: true, get: function () { return insecure_dev_mode_1.insecureDevMode; } });
+Object.defineProperty(exports, "assertDevShortcutAllowed", { enumerable: true, get: function () { return insecure_dev_mode_1.assertDevShortcutAllowed; } });
+Object.defineProperty(exports, "announceInsecureDevMode", { enumerable: true, get: function () { return insecure_dev_mode_1.announceInsecureDevMode; } });
+Object.defineProperty(exports, "resetInsecureDevModeAnnouncement", { enumerable: true, get: function () { return insecure_dev_mode_1.resetInsecureDevModeAnnouncement; } });
 // --- Request Context (non-middleware helpers; stay on root) ---
 var request_context_1 = require("./context/request-context");
 Object.defineProperty(exports, "getCurrentRequestContext", { enumerable: true, get: function () { return request_context_1.getCurrentRequestContext; } });

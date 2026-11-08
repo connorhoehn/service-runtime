@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.7.3 — 2026-11-07
+
+- `insecureDevMode(env)`, `assertDevShortcutAllowed(shortcut, env)`, `announceInsecureDevMode(env, log)`: the one `INSECURE_DEV_MODE` helper every host reads at start-up (the convention from aws-agentcore `docs/fail-open-audit.md` §2). An unset `NODE_ENV` counts as production. Libraries keep taking plain options; only hosts call this.
+
 ## 0.7.2 — 2026-11-07
 
 - Bump distributed-core to 0.51.2 (real rebuilt dist; 0.51.1 consumers ran 0.50.1 code). Webhook signature tests moved to the `t=,sha256=` header.

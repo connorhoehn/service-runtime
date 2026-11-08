@@ -7,6 +7,7 @@ export type { ShutdownHook, ShutdownManagerOptions, ShutdownManager, } from './l
 export { withSpan, createTracer, context, trace } from './observability/span';
 export { loadConfig, ConfigValidationError } from './config/load-config';
 export type { ConfigField, ConfigFieldType, ConfigSchema, ConfigResult, } from './config/load-config';
+export { INSECURE_DEV_FLAG, insecureDevMode, assertDevShortcutAllowed, announceInsecureDevMode, resetInsecureDevModeAnnouncement, } from './config/insecure-dev-mode';
 export { getCurrentRequestContext, runWithRequestContext, getCorrelationId, getUserId, } from './context/request-context';
 export type { RequestContext } from './context/request-context';
 export { createJwtVerifier, JwtVerifyError } from './auth/verify-jwt';
