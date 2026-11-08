@@ -4,9 +4,14 @@
 // may open only when INSECURE_DEV_MODE=true is set AND NODE_ENV is not
 // 'production'. Hosts read the flag through this helper once at start-up and
 // pass the answer down as plain options (`insecure: true`, `disabled: true`);
-// libraries never read the environment themselves. An unset NODE_ENV counts
-// as production for every security decision: the images that forgot to set it
-// are exactly the ones that used to run open.
+// libraries never read the environment themselves.
+//
+// NODE_ENV only vetoes: the explicit flag is the opt-in, and NODE_ENV=production
+// overrides it. An unset NODE_ENV does NOT veto the flag (a bare
+// `INSECURE_DEV_MODE=true` is a deliberate act), but it must count as
+// production for every decision that is keyed on NODE_ENV alone — no default
+// may open just because NODE_ENV is missing, which is how the images that
+// forgot to set it used to run open.
 
 export const INSECURE_DEV_FLAG = 'INSECURE_DEV_MODE';
 
