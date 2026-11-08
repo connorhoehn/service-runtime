@@ -46,6 +46,8 @@ npm run typecheck   # tsc --noEmit
 npm run lint        # ESLint
 ```
 
+CI: `.github/workflows/ci.yml` runs typecheck and tests on push; it has not run yet (no GitHub access from the machine that wrote it).
+
 Rebuild and commit `dist/` together with any change to `src/`.
 
 ## Usage
