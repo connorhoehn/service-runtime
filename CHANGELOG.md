@@ -9,6 +9,7 @@
   - `onExit` runs after every exit (`crashed`, `gave-up`, `stopped`, `exited`) and before a restart is scheduled.
   - `stop()` sends SIGTERM, waits `graceMs` (default 5 s), then SIGKILL, and cancels a pending restart. `shutdown` takes a `createShutdownManager()` (registers `stop`) or an `AbortSignal`.
   - `status()` gives `{ workerId, state, generation, sessionId, pid, restarts, alive, lastExit }`; `on(event)` emits `spawn`, `exit`, `restart`, `gave-up`, `stopped` and `fault`.
+- `legacyBodyOnly` on `requireServiceAuthRawHttp` stays in 0.8.0; its removal will be announced ahead of the release that drops it.
 
 ## 0.7.3 — 2026-11-07
 
@@ -39,7 +40,8 @@ the request-bound envelope and fails closed. Security review fix package 13.
   old body-only `signEnvelope(body, …)` header and logs a `DEPRECATED` warning
   once per process for each service still sending it.
   `req.serviceContext.binding` says which form was accepted (`'request'` or
-  `'legacy-body'`). The flag is removed in 0.8.0.
+  `'legacy-body'`). The flag will be removed in a later major/minor release,
+  announced ahead.
 - **Body cap before verification.** The body is read with the new
   `readRawBody` (exported from `./raw-http`, shared with `readJsonBody`):
   `maxBytes` default 1 MiB, `timeoutMs` default 30 s. Over the cap → 413
