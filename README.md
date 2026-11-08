@@ -34,7 +34,8 @@ Three entry points keep Express out of services that do not use it:
 
 Smaller subpaths also exist: `/signing` (request signing only), `/capabilities`
 (static checks that a provider offers what a feature needs) and `/work`
-(lease-based ownership of a unit of work).
+(lease-based ownership of a unit of work with `maintainAttempt`, and a
+supervised worker child process with `superviseWorker`).
 
 To work on the library itself:
 

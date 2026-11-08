@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.8.0 — 2026-11-08
+
+- `superviseWorker({ spawn, credential, fence, restart, onExit, shutdown })` in `/work`: keeps one worker child alive. It generalizes the Studio's `local-workers.mjs` (ai-3d-storymaker T22 gap G4).
+  - `spawn(ctx)` gets `{ workerId, generation, sessionId, credential, fence, env }`; the handle only needs `pid`, `on('exit')`, `on('error')` and `kill()`, so `child_process.spawn` fits and tests pass fakes.
+  - Every generation gets a new HMAC credential and fence token. `verifyCredential(token)` and `isCurrentFence(token, scope?)` accept only the live generation's; `fenceFor(scope)` derives a per-attempt fence bound to it.
+  - A failure (non-zero code, signal, spawn error) restarts after `backoffMs * 2^n`, capped by `maxBackoffMs`, up to `restart.max` restarts, then `onExit({ reason: 'gave-up' })`. `resetAfterMs` lets a long run earn its budget back. A code-0 exit and `stop()` never restart.
+  - `onExit` runs after every exit (`crashed`, `gave-up`, `stopped`, `exited`) and before a restart is scheduled.
+  - `stop()` sends SIGTERM, waits `graceMs` (default 5 s), then SIGKILL, and cancels a pending restart. `shutdown` takes a `createShutdownManager()` (registers `stop`) or an `AbortSignal`.
+  - `status()` gives `{ workerId, state, generation, sessionId, pid, restarts, alive, lastExit }`; `on(event)` emits `spawn`, `exit`, `restart`, `gave-up`, `stopped` and `fault`.
+
 ## 0.7.3 — 2026-11-07
 
 - `insecureDevMode(env)`, `assertDevShortcutAllowed(shortcut, env)`, `announceInsecureDevMode(env, log)`: the one `INSECURE_DEV_MODE` helper every host reads at start-up (the convention from aws-agentcore `docs/fail-open-audit.md` §2). An unset `NODE_ENV` counts as production. Libraries keep taking plain options; only hosts call this.
