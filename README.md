@@ -125,8 +125,8 @@ own entry in `serviceSecrets` so it cannot present as another service.
 
 - Uses `connorhoehn/distributed-core` for the OpenTelemetry span helpers.
 - Consumed by `connorhoehn/realtime-modules`, `connorhoehn/platform-api`,
-  `connorhoehn/realtime-examples`, `connorhoehnslalom/message-queue`,
-  `connorhoehnslalom/event-catalog` and `connorhoehnslalom/aws-agentcore`.
+  `connorhoehn/realtime-examples`, `connorhoehn/message-queue`,
+  `connorhoehn/event-catalog` and `connorhoehn/aws-agentcore`.
 
 ## License
 
