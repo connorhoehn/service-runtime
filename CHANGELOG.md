@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.8.1 — 2026-12-01 — distributed-core 0.52.0
+
+The distributed-core pin moves from 0.51.2 to 0.52.0 (db7d7299). No code change.
+
 ## 0.8.0 — 2026-11-08
 
 - `superviseWorker({ spawn, credential, fence, restart, onExit, shutdown })` in `/work`: keeps one worker child alive. It generalizes the Studio's `local-workers.mjs` (ai-3d-storymaker T22 gap G4).

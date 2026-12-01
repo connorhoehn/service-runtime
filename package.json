@@ -1,6 +1,6 @@
 {
   "name": "@connorhoehn/service-runtime",
-  "version": "0.8.0",
+  "version": "0.8.1",
   "license": "MIT",
   "description": "Cross-cutting service runtime primitives — HMAC service-auth, pino observability conventions, webhook signature verification. Shared across platform-api, pipeline-worker, gateway, edge-gateway, realtime-fanout, LVS.",
   "main": "dist/index.js",
@@ -58,7 +58,7 @@
     }
   },
   "dependencies": {
-    "distributed-core": "github:connorhoehn/distributed-core#5ff83f5c77a9dd4da0d55437b128a847e1c77a79",
+    "distributed-core": "github:connorhoehn/distributed-core#db7d7299cf9442771159ea5412b090de0cb956b4",
     "jsonwebtoken": "9.0.3",
     "jwks-rsa": "3.2.2"
   },
