@@ -71,4 +71,4 @@ idempotent or use the replay-protected gate in
 
 ## License
 
-[MIT](LICENSE)
+MIT
