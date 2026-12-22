@@ -1,7 +1,7 @@
 "use strict";
 // One explicit switch for every insecure local-development shortcut.
 //
-// The convention (aws-agentcore docs/fail-open-audit.md §2): a security default
+// The convention (agent-portal, fail-open audit): a security default
 // may open only when INSECURE_DEV_MODE=true is set AND NODE_ENV is not
 // 'production'. Hosts read the flag through this helper once at start-up and
 // pass the answer down as plain options (`insecure: true`, `disabled: true`);
